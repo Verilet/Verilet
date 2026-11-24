@@ -24,7 +24,7 @@ import Header from './components/Header';
 import { readCarArrival } from './lib/carArrival';
 import { loadScans, saveScans } from './lib/scanStorage';
 import { readPreviewFlag, savePreviewFlag } from './lib/session';
-import { copyShareText, shareButtonLabel, type ShareStatus } from './lib/share';
+import { shareButtonLabel, shareScan, type ShareStatus } from './lib/share';
 import { checkListing as defaultCheckListing, type CheckListing } from './services/scanService';
 import type { ListingInput, ScanResult } from './types';
 import AboutView from './views/AboutView';
@@ -230,7 +230,7 @@ interface ResultsRouteProps {
   scans: ScanResult[];
   /** Whether the visitor is signed in, which changes the back link and details panel. */
   loggedIn: boolean;
-  /** Copies a short summary of a scan. */
+  /** Shares a scan's link. */
   onShare: (scan: ScanResult) => void;
   /** Outcome of the most recent share, for brief feedback on the button. */
   shareStatus: ShareStatus | null;
@@ -374,13 +374,17 @@ function App({
   }
 
   /**
-   * Copies a short summary of a scan and shows whether it worked for two seconds.
+   * Shares a scan's link and shows how it went for two seconds. Closing the share sheet changes
+   * nothing.
    *
    * @param scan The scan to share.
    */
   async function handleShare(scan: ScanResult) {
-    const ok = await copyShareText(scan);
-    setShareStatus({ id: scan.id, ok });
+    const outcome = await shareScan(scan);
+    if (outcome === 'cancelled') {
+      return;
+    }
+    setShareStatus({ id: scan.id, outcome });
     clearTimeout(shareTimer.current);
     shareTimer.current = setTimeout(() => setShareStatus(null), 2000);
   }

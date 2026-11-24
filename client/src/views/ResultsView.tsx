@@ -16,9 +16,9 @@ interface ResultsViewProps {
   backLabel: string;
   /** Where the back link goes, e.g. `/scans`. */
   backTo: string;
-  /** Copies a short summary of the result. */
+  /** Shares the result's link. */
   onShare: () => void;
-  /** Text of the share button, which briefly confirms a copy. */
+  /** Text of the share button, which briefly says how a share went. */
   shareLabel: string;
   /** Whether "More details" starts open. */
   defaultExpanded: boolean;
@@ -77,7 +77,7 @@ export default function ResultsView({
               Check another listing
             </Link>
           </div>
-          {/* Tells screen readers whether the copy worked; the button text changes for sighted users. */}
+          {/* Tells screen readers how a share went; the button text changes for sighted users. */}
           <p className="visually-hidden" aria-live="polite">
             {shareLabel === 'Share result' ? '' : shareLabel}
           </p>

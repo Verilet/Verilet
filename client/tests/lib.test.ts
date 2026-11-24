@@ -9,7 +9,7 @@ import {
 } from '../src/lib/format';
 import { readPreviewFlag, savePreviewFlag } from '../src/lib/session';
 import { readClientEnv } from '../src/lib/env';
-import { copyShareText, shareButtonLabel, shareText } from '../src/lib/share';
+import { shareButtonLabel, shareScan, shareText, shareUrlFor } from '../src/lib/share';
 import { ratingFromScore } from '../src/lib/risk';
 import { scoreListing } from '../src/services/scanService';
 import type { ScanResult } from '../src/types';
@@ -134,28 +134,32 @@ describe('share helpers', () => {
     expect(shareText(SCAN)).toBe('Verilet: HIGH RISK (82/100) · 2 bed · $1,200 · Santa Cruz, CA');
   });
 
-  it('copies the summary to the clipboard and reports success', async () => {
+  it('copies the summary and the share link when there is no share sheet', async () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    await expect(copyShareText(SCAN)).resolves.toBe(true);
-    expect(writeText).toHaveBeenCalledWith(shareText(SCAN));
+    await expect(shareScan(SCAN)).resolves.toBe('copied');
+    expect(writeText).toHaveBeenCalledWith(`${shareText(SCAN)}
+${shareUrlFor(SCAN)}`);
   });
 
   it('reports failure when the clipboard is unavailable', async () => {
     vi.stubGlobal('navigator', {
       clipboard: { writeText: async () => Promise.reject(new Error('blocked')) },
     });
-    await expect(copyShareText(SCAN)).resolves.toBe(false);
+    await expect(shareScan(SCAN)).resolves.toBe('failed');
   });
 
-  it('labels a share button with how the last copy of its scan went', () => {
-    expect(shareButtonLabel('scan-1', { id: 'scan-1', ok: true }, 'Share')).toBe('Copied');
-    expect(shareButtonLabel('scan-1', { id: 'scan-1', ok: false }, 'Share')).toBe("Couldn't copy");
+  it('labels a share button with how the last share of its scan went', () => {
+    expect(shareButtonLabel('scan-1', { id: 'scan-1', outcome: 'shared' }, 'Share')).toBe('Shared');
+    expect(shareButtonLabel('scan-1', { id: 'scan-1', outcome: 'copied' }, 'Share')).toBe('Copied');
+    expect(shareButtonLabel('scan-1', { id: 'scan-1', outcome: 'failed' }, 'Share')).toBe(
+      "Couldn't share",
+    );
   });
 
   it("keeps a share button's usual label when nothing was shared or another scan was", () => {
     expect(shareButtonLabel('scan-1', null, 'Share result')).toBe('Share result');
-    expect(shareButtonLabel('scan-1', { id: 'scan-2', ok: true }, 'Share')).toBe('Share');
+    expect(shareButtonLabel('scan-1', { id: 'scan-2', outcome: 'copied' }, 'Share')).toBe('Share');
   });
 });
 

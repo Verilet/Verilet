@@ -42,7 +42,7 @@ Out of scope: the shared result page itself (SCRUM-24-T-1).
 ## Tests
 
 File: `client/tests/SCRUM-24-T-2_shareButtons.test.tsx`
-Setup for all: `<App loggedIn initialScans={[scan]} />` in a `MemoryRouter`, opened on the scan's results page or on `/scans`. `navigator.share` and `navigator.clipboard` are stubbed per test with `vi.stubGlobal`. Test names start with the task ID and the criterion, grouped under `describe('SCRUM-24-T-2: share buttons', ...)`.
+Setup for all: `<App loggedIn initialScans={[scan]} />` in a `MemoryRouter`, opened on the scan's results page or on `/scans`. `navigator.share` and `navigator.clipboard` are replaced per test with `Object.defineProperty` and put back after it, and buttons are pressed with `fireEvent` (user-event swaps in its own clipboard). Test names start with the task ID and the criterion, grouped under `describe('SCRUM-24-T-2: share buttons', ...)`.
 
 | Test name                                                                      | Setup                                                                                 | Asserts                                                                                                                                                              | Criterion |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |

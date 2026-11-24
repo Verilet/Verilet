@@ -44,7 +44,7 @@ function toRows(scans: ScanResult[]): ScanRow[] {
 interface ScansViewProps {
   /** The visitor's scans, newest first. */
   scans: ScanResult[];
-  /** Copies a short summary of a scan. */
+  /** Shares a scan's link. */
   onShareScan: (scan: ScanResult) => void;
   /** Outcome of the most recent share attempt, for brief feedback on that row. */
   shareStatus: ShareStatus | null;
@@ -104,10 +104,10 @@ export default function ScansView({ scans, onShareScan, shareStatus }: ScansView
         ))}
       </div>
 
-      {/* Tells screen readers whether a copy worked; the button text changes for sighted users. */}
+      {/* Tells screen readers how a share went; the button text changes for sighted users. */}
       <p className="visually-hidden" aria-live="polite">
         {shareStatus && sharedTitle
-          ? `${shareStatus.ok ? 'Copied' : "Couldn't copy"} the result for ${sharedTitle}`
+          ? `${shareButtonLabel(shareStatus.id, shareStatus, '')} the result for ${sharedTitle}`
           : ''}
       </p>
 

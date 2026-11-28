@@ -3,8 +3,25 @@ import { Link, useParams } from 'react-router-dom';
 import { RatingChip, StatusChip } from '../components/Chip';
 import { scanMeta } from '../lib/format';
 import { RATING_HEADLINE, ratingFromScore, ratingTone } from '../lib/risk';
-import { readSharedScan } from '../lib/shareLink';
+import { checkListingStateFor, readSharedScan } from '../lib/shareLink';
 import '../styles/results.css';
+
+/** Formats the day a shared result was checked, e.g. "Nov 20, 2026". */
+const CHECKED_DATE = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+/**
+ * The day a shared result was checked, so the person can tell an old result from a new one.
+ *
+ * @param createdAt When the result was checked, as an ISO timestamp.
+ * @returns e.g. "Nov 20, 2026".
+ */
+function formatCheckedDate(createdAt: string): string {
+  return CHECKED_DATE.format(new Date(createdAt));
+}
 
 /**
  * A result someone shared, opened from a share link. It is read-only: the details are always
@@ -45,6 +62,7 @@ export default function SharedResultView() {
           </p>
           <div className="summary__meta">
             <p>{scanMeta(scan)}</p>
+            <p>Checked {formatCheckedDate(scan.createdAt)}</p>
           </div>
           <RatingChip rating={rating} />
           <h1 className="summary__title" id="shared-heading">
@@ -52,8 +70,8 @@ export default function SharedResultView() {
           </h1>
           <p className="summary__advice">{headline.advice}</p>
           <div className="actions">
-            <Link to="/check" className="button button--primary">
-              Check your own listing
+            <Link to="/check" state={checkListingStateFor(scan)} className="button button--primary">
+              Check this listing yourself
             </Link>
           </div>
         </section>

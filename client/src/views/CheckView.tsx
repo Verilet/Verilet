@@ -9,6 +9,8 @@ interface CheckViewProps {
   submitError: string | null;
   /** Set when the visitor arrives through a car transition. */
   carArrival?: CarArrivalInfo | null;
+  /** A listing link to start the form with, such as one from a shared result. */
+  initialListingUrl?: string;
 }
 
 /** The listing form page for logged-out visitors. */
@@ -17,6 +19,7 @@ export default function CheckView({
   submitting,
   submitError,
   carArrival,
+  initialListingUrl,
 }: CheckViewProps) {
   return (
     <main className="main main--center">
@@ -32,6 +35,7 @@ export default function CheckView({
           submitting={submitting}
           submitError={submitError}
           carArrival={carArrival}
+          initialListingUrl={initialListingUrl}
         />
       </section>
       <p className="footnote">Verilet gives a risk rating, not a guarantee.</p>

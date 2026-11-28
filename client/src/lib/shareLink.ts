@@ -52,6 +52,39 @@ export const sharedScanSchema = z.strictObject({
 /** A result as a share link carries it. */
 export type SharedScan = z.infer<typeof sharedScanSchema>;
 
+/** Router state that opens the form with a shared listing's link already filled in. */
+export interface CheckListingState {
+  /** The listing link to fill in. */
+  prefillListingUrl: string;
+}
+
+/** What `/check` accepts as a link to fill in: an http(s) link of reasonable length. */
+const checkListingStateSchema = z.object({
+  prefillListingUrl: z.string().max(2048).refine(isHttpUrl),
+});
+
+/**
+ * Builds the router state that opens `/check` with a shared listing's link filled in, so the
+ * person can run the real check instead of trusting the shared result.
+ *
+ * @param scan The shared result.
+ * @returns The state to pass to the link to `/check`.
+ */
+export function checkListingStateFor(scan: SharedScan): CheckListingState {
+  return { prefillListingUrl: scan.listingUrl };
+}
+
+/**
+ * Reads the listing link to fill in from the router state `/check` was opened with.
+ *
+ * @param state The router state, from any page.
+ * @returns The link, or an empty string when there isn't a valid one.
+ */
+export function readPrefilledListingUrl(state: unknown): string {
+  const result = checkListingStateSchema.safeParse(state);
+  return result.success ? result.data.prefillListingUrl : '';
+}
+
 /**
  * Picks the shareable fields of a scan.
  *

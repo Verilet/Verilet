@@ -1,5 +1,6 @@
 import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
-import { BEDROOM_VALUES, CHECK_STATUSES, PAYMENT_VALUES } from '../schemas/savedScan.schema.js';
+import { BEDROOM_VALUES, PAYMENT_VALUES } from '../schemas/evaluate.schema.js';
+import { CHECK_STATUSES } from '../schemas/savedScan.schema.js';
 
 /** One line of a saved scan's result. Stored inside the scan, without its own ID. */
 const checkSchema = new Schema(
@@ -8,6 +9,8 @@ const checkSchema = new Schema(
     title: { type: String, required: true },
     detail: { type: String, default: '' },
     status: { type: String, enum: CHECK_STATUSES, required: true },
+    scoreImpact: { type: Number },
+    evidence: { type: String, default: null },
   },
   { _id: false },
 );
@@ -26,13 +29,14 @@ const savedScanSchema = new Schema(
     bedrooms: { type: String, enum: BEDROOM_VALUES, required: true },
     location: { type: String, required: true },
     landlord: { type: String, default: '' },
-    payment: { type: String, enum: PAYMENT_VALUES, required: true },
+    payment: { type: String, enum: [...PAYMENT_VALUES, null], default: null },
     securityDeposit: { type: Number, default: null, min: 0 },
     applicationFee: { type: Number, default: null, min: 0 },
     contactPhone: { type: String, default: '' },
     description: { type: String, default: '' },
     photoCount: { type: Number, default: 0, min: 0 },
-    score: { type: Number, required: true, min: 0, max: 100 },
+    // Null when there wasn't enough data to score the listing.
+    score: { type: Number, default: null, min: 0, max: 100 },
     checks: { type: [checkSchema], default: [] },
   },
   { timestamps: { createdAt: true, updatedAt: false } },

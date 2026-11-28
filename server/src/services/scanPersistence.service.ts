@@ -34,14 +34,21 @@ function toResponse(doc: StoredScan): SavedScanResponse {
     bedrooms: doc.bedrooms,
     location: doc.location,
     landlord: doc.landlord,
-    payment: doc.payment,
+    payment: doc.payment ?? null,
     securityDeposit: doc.securityDeposit ?? null,
     applicationFee: doc.applicationFee ?? null,
     contactPhone: doc.contactPhone,
     description: doc.description,
     photoCount: doc.photoCount,
-    score: doc.score,
-    checks: doc.checks.map(({ id, title, detail, status }) => ({ id, title, detail, status })),
+    score: doc.score ?? null,
+    checks: doc.checks.map(({ id, title, detail, status, scoreImpact, evidence }) => ({
+      id,
+      title,
+      detail,
+      status,
+      ...(scoreImpact == null ? {} : { scoreImpact }),
+      ...(evidence === undefined ? {} : { evidence }),
+    })),
   };
 }
 

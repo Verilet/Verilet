@@ -32,12 +32,13 @@ All responses use the standard envelopes:
 {
   id: string; // MongoDB ObjectId as a string
   createdAt: string; // ISO timestamp, set by the server
-  listingUrl: string; // http(s) link, at most 2,048 characters
-  rent: number; // monthly, > 0
+  listingUrl: string; // http(s) link
+  rent: number; // monthly, > 0 and at most 1,000,000
   bedrooms: 'room' | 'studio' | '1' | '2' | '3' | '4+';
-  location: string; // 2 to 200 characters
+  location: string; // at least 1 character
   landlord: string; // '' when not given
-  payment:
+  payment: // null when not given
+
     | 'bank-transfer'
     | 'check'
     | 'rental-platform'
@@ -46,23 +47,26 @@ All responses use the standard envelopes:
     | 'wire'
     | 'gift-card'
     | 'crypto'
-    | 'other';
-  securityDeposit: number | null;
-  applicationFee: number | null;
+    | 'other'
+    | null;
+  securityDeposit: number | null; // 0 to 1,000,000
+  applicationFee: number | null; // 0 to 1,000,000
   contactPhone: string; // '' when not given
   description: string; // '' when not given, at most 5,000 characters
-  photoCount: number; // 0 to 10; photo files are not uploaded
-  score: number; // whole number, 0 (low risk) to 100 (high risk)
+  photoCount: number; // 0 to 10, 0 when not given; photo files are not uploaded
+  score: number | null; // whole number, 0 (low risk) to 100 (high risk); null when there wasn't enough data
   checks: {
     id: string;
     title: string;
     detail: string;
-    status: 'FLAG' | 'UNKNOWN' | 'OK';
+    status: 'FLAG' | 'UNKNOWN' | 'OK' | 'SKIPPED';
+    scoreImpact?: number; // points this check added, from the scoring engine
+    evidence?: string | null; // what triggered the finding
   }[]; // at most 20
 }
 ```
 
-The owner's user ID is stored but never returned.
+The listing fields use the same rules as `EvaluateRequestSchema` (`/api/evaluate`), so any listing that can be evaluated can be saved. The owner's user ID is stored but never returned.
 
 ## Endpoints
 

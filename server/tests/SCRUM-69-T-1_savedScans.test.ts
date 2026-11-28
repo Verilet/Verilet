@@ -198,6 +198,40 @@ describe('SCRUM-69-T-1: saved scans API', () => {
     expect(res.body.error).toEqual(expect.any(String));
   });
 
+  it('[Criterion 3] saves anything /api/evaluate accepts, including an unscored result', async () => {
+    const minimal = {
+      listingUrl: 'https://example.com/listing/2',
+      rent: 1500,
+      bedrooms: 'studio',
+      location: 'S',
+      score: null,
+      checks: [
+        {
+          id: 'price',
+          title: 'Rent vs. area price',
+          detail: 'Not enough data to compare',
+          status: 'SKIPPED',
+          scoreImpact: 0,
+          evidence: null,
+        },
+      ],
+    };
+
+    const res = await request(app).post('/api/scans').set(asUser('user_a')).send(minimal);
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({
+      ...minimal,
+      landlord: '',
+      contactPhone: '',
+      description: '',
+      payment: null,
+      securityDeposit: null,
+      applicationFee: null,
+      photoCount: 0,
+    });
+  });
+
   it('[Criterion 3] saves a scan for the signed-in user', async () => {
     const res = await request(app).post('/api/scans').set(asUser('user_a')).send(scan);
 
@@ -310,7 +344,7 @@ describe('SCRUM-69-T-1: saved scans API', () => {
     expect(listed.body).toEqual({ success: false, error: "We couldn't load your scans." });
   });
 
-  it('refuses to read or write scans when no signed-in user was stored', () => {
+  it('[Criterion 1] never reads or writes scans without a stored user ID', () => {
     const res = { locals: {} } as Response;
     expect(() => signedInUserId(res)).toThrow(/requireUser/);
   });

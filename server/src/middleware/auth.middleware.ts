@@ -17,43 +17,66 @@ const clerkKeysSchema = z.object({
     .regex(/^pk_(test|live)_\S+$/),
 });
 
-/** The checked Clerk keys. */
-type ClerkKeys = z.infer<typeof clerkKeysSchema>;
-
 /** A signed-in user's Clerk ID, as `requireUser` stores it in `res.locals.userId`. */
 const userIdSchema = z.string().min(1);
 
-/**
- * Reads the Clerk keys from the environment.
- *
- * @returns The trimmed keys, or null when either is missing or invalid.
- */
-function readClerkKeys(): ClerkKeys | null {
-  const result = clerkKeysSchema.safeParse(process.env);
-  return result.success ? result.data : null;
+/** Clerk's middleware for one pair of raw key values, or null when those keys aren't valid. */
+interface ClerkForKeys {
+  /** The raw `CLERK_SECRET_KEY` it was built from. */
+  secretKey: string | undefined;
+  /** The raw `CLERK_PUBLISHABLE_KEY` it was built from. */
+  publishableKey: string | undefined;
+  /** The middleware, or null when the keys failed the check. */
+  middleware: RequestHandler | null;
 }
 
-let clerk: RequestHandler | undefined;
+/** The last keys seen and what they produced, so the keys are only checked again when they change. */
+let current: ClerkForKeys | null = null;
 
 /**
- * Reads the Clerk session token sent with the request, using the checked keys. Answers 503 when
- * the keys aren't set or aren't valid keys, so routes that need sign-in fail clearly instead of
- * crashing on every request.
+ * Gets Clerk's middleware for the keys in the environment. The keys are checked, and the
+ * middleware built, only when they differ from last time, so a change (such as a test swapping
+ * the keys) never reuses middleware built for other keys.
+ *
+ * @returns Clerk's middleware, or null when the keys are missing or invalid.
+ */
+function clerkForCurrentKeys(): RequestHandler | null {
+  const { CLERK_SECRET_KEY: secretKey, CLERK_PUBLISHABLE_KEY: publishableKey } = process.env;
+  if (current && current.secretKey === secretKey && current.publishableKey === publishableKey) {
+    return current.middleware;
+  }
+  const keys = clerkKeysSchema.safeParse({
+    CLERK_SECRET_KEY: secretKey,
+    CLERK_PUBLISHABLE_KEY: publishableKey,
+  });
+  current = {
+    secretKey,
+    publishableKey,
+    middleware: keys.success
+      ? clerkMiddleware({
+          secretKey: keys.data.CLERK_SECRET_KEY,
+          publishableKey: keys.data.CLERK_PUBLISHABLE_KEY,
+        })
+      : null,
+  };
+  return current.middleware;
+}
+
+/**
+ * Reads the Clerk session token sent with the request. Answers 503 when the keys aren't set or
+ * aren't valid keys, so routes that need sign-in fail clearly instead of crashing on every
+ * request.
  *
  * @param req The request.
  * @param res The response.
  * @param next Continues to the next handler.
  */
 export function clerkSession(req: Request, res: Response, next: NextFunction): void {
-  const keys = readClerkKeys();
-  if (!keys) {
+  const clerk = clerkForCurrentKeys();
+  if (!clerk) {
     res.status(503).json({ success: false, error: 'Sign-in is not configured on the server.' });
     return;
   }
-  clerk ??= clerkMiddleware({
-    secretKey: keys.CLERK_SECRET_KEY,
-    publishableKey: keys.CLERK_PUBLISHABLE_KEY,
-  });
   void clerk(req, res, next);
 }
 

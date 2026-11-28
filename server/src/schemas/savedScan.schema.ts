@@ -1,47 +1,11 @@
 import { z } from 'zod';
+import { EvaluateRequestSchema } from './evaluate.schema.js';
 
-/** The listing types the form offers. */
-export const BEDROOM_VALUES = ['room', 'studio', '1', '2', '3', '4+'] as const;
-
-/** The payment methods the form offers. */
-export const PAYMENT_VALUES = [
-  'bank-transfer',
-  'check',
-  'rental-platform',
-  'zelle-venmo',
-  'cash',
-  'wire',
-  'gift-card',
-  'crypto',
-  'other',
-] as const;
-
-/** How one check on a scan came out. */
-export const CHECK_STATUSES = ['FLAG', 'UNKNOWN', 'OK'] as const;
-
-/** The largest rent, deposit or fee accepted, to keep obviously wrong numbers out. */
-const MAX_AMOUNT = 1_000_000;
+/** How one check on a scan came out, as the scoring engine reports it. */
+export const CHECK_STATUSES = ['FLAG', 'UNKNOWN', 'OK', 'SKIPPED'] as const;
 
 /** The most checks one scan can hold. */
 const MAX_CHECKS = 20;
-
-/**
- * Whether a string is an http or https link.
- *
- * @param value The text to test.
- * @returns True for an http(s) URL.
- */
-function isHttpUrl(value: string): boolean {
-  try {
-    const { protocol } = new URL(value);
-    return protocol === 'http:' || protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-/** A deposit or fee: a non-negative amount, or null when the listing doesn't say. */
-const optionalAmount = z.number().finite().min(0).max(MAX_AMOUNT).nullable();
 
 /** One line of a scan's result, such as the payment method check. */
 export const scanCheckSchema = z.strictObject({
@@ -49,30 +13,41 @@ export const scanCheckSchema = z.strictObject({
   title: z.string().trim().min(1).max(120),
   detail: z.string().trim().max(1000),
   status: z.enum(CHECK_STATUSES),
+  /** Points this check added to the score, when the scoring engine reports it. */
+  scoreImpact: z.number().finite().optional(),
+  /** What triggered the finding, when there is something to quote. */
+  evidence: z.string().max(1000).nullable().optional(),
 });
 
 /**
- * A scan to save: the listing as the student entered it, plus the score and checks it was given.
- * The server stores the scan as it was evaluated and doesn't score it. See docs/specs/scans-api.md.
+ * A scan to save: the listing, using the same field rules as `/api/evaluate` so anything that
+ * can be evaluated can be saved, plus the photo count and the result it was given. The server
+ * stores the scan as it was evaluated and doesn't score it. Unknown fields such as `userId` are
+ * rejected.
+ *
+ * Fields the evaluate schema lets be left out are stored one way: missing text becomes `''`, and
+ * a missing payment method, deposit or fee becomes `null`. See docs/specs/scans-api.md.
  */
-export const saveScanRequestSchema = z.strictObject({
-  listingUrl: z.string().trim().min(1).max(2048).refine(isHttpUrl, 'Must be an http(s) link.'),
-  rent: z.number().finite().positive().max(MAX_AMOUNT),
-  bedrooms: z.enum(BEDROOM_VALUES),
-  location: z.string().trim().min(2).max(200),
-  landlord: z.string().trim().max(120),
-  payment: z.enum(PAYMENT_VALUES),
-  securityDeposit: optionalAmount,
-  applicationFee: optionalAmount,
-  contactPhone: z.string().trim().max(40),
-  description: z.string().trim().max(5000),
-  photoCount: z.number().int().min(0).max(10),
-  score: z.number().int().min(0).max(100),
-  checks: z.array(scanCheckSchema).max(MAX_CHECKS),
-});
+export const saveScanRequestSchema = z
+  .strictObject({
+    ...EvaluateRequestSchema.shape,
+    photoCount: z.number().int().min(0).max(10).default(0),
+    /** 0 (low risk) to 100 (high risk), or null when there wasn't enough data to score. */
+    score: z.number().int().min(0).max(100).nullable(),
+    checks: z.array(scanCheckSchema).max(MAX_CHECKS),
+  })
+  .transform((scan) => ({
+    ...scan,
+    landlord: scan.landlord ?? '',
+    contactPhone: scan.contactPhone ?? '',
+    description: scan.description ?? '',
+    payment: scan.payment ?? null,
+    securityDeposit: scan.securityDeposit ?? null,
+    applicationFee: scan.applicationFee ?? null,
+  }));
 
-/** A scan to save, after validation. */
-export type SaveScanRequest = z.infer<typeof saveScanRequestSchema>;
+/** A scan to save, after validation and normalizing. */
+export type SaveScanRequest = z.output<typeof saveScanRequestSchema>;
 
 /** One line of a scan's result. */
 export type ScanCheck = z.infer<typeof scanCheckSchema>;

@@ -10,7 +10,7 @@ estimate_hours: 4
 
 ## Description
 
-Serves SCRUM-17 (verify corporate rental agencies against California registry records). This task implements the external OpenCorporates HTTP client in server/src/services/openCorporatesClient.service.ts. It validates query inputs with Zod, enforces an explicit 5000ms timeout, manages API key authorization, provides an in-memory cache to conserve API quota, and normalizes API responses (200 with match, 200 empty, 429 rate limit, 500/timeout). Out of scope: corporate indicator regex filters, business logic status evaluation (SCRUM-17-T-2), routes, and UI
+Serves SCRUM-17 (verify corporate rental agencies against California registry records). This task implements the external OpenCorporates HTTP client in server/src/services/openCorporatesClient.service.ts. It validates query inputs with Zod, enforces an explicit 5000ms timeout, manages API key authorization, provides an in-memory cache to conserve API quota, and normalizes API responses (200 invalid body, 429 rate limit, 401/403 unauthorized, 404 not found, other non-2xx upstream error, timeout, network error). Out of scope: corporate indicator regex filters, business logic status evaluation (SCRUM-17-T-2), routes, and UI
 
 ## Specs
 
@@ -42,7 +42,17 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
         - On HTTP 429: returns { success: false, data: null, error: 'RATE_LIMITED' }.
 
-        - On timeout / 5xx error: returns { success: false, data: null, error: 'TIMEOUT' }.
+        - On HTTP 401 or 403: returns { success: false, data: null, error: 'UNAUTHORIZED'}.
+
+        - On HTTP 404: returns {success: false, data: null, error: 'NOT_FOUND'}.
+
+        - On any other non-2xx response ( Example: 500, 503  ): returns { success: false, data: null, error: 'UPSTREAM_ERROR' }.
+
+        - On a timeout ( Example: AbortError or TimeoutError ): returns { success: false, data: null, error: 'TIMEOUT' }.
+
+        - On any other thrown error ( Example: a network failure ): returns { success: false, data: null, error: 'NETWORK_ERROR' }.
+
+        - Error results are never cached and never thrown.
 
         - Exports clearCompanyCache() to reset cache between test runs.
 

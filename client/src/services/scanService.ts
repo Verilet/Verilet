@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { postJson } from '../lib/api';
+import { ratingFromScore } from '../lib/risk';
 import { isScoreRatingConsistent, scanCheckSchema } from '../schemas/scan';
 import {
   RATING_VALUES,
@@ -62,22 +63,6 @@ export interface ScoreListingResult {
   summary: string;
   /** Normalized diagnostic check breakdown. */
   checks: ScanCheck[];
-}
-
-/**
- * Maps a numeric 0–100 score to a non-insufficient risk tier for local sample fixtures.
- *
- * @param score Numeric composite risk score.
- * @returns Risk rating tier (`HIGH`, `MEDIUM`, or `LOW`).
- */
-function localRatingFromScore(score: number): Exclude<Rating, 'INSUFFICIENT_DATA'> {
-  if (score >= 70) {
-    return 'HIGH';
-  }
-  if (score >= 40) {
-    return 'MEDIUM';
-  }
-  return 'LOW';
 }
 
 /**
@@ -186,7 +171,7 @@ export function scoreListing(input: ListingInput): ScoreListingResult {
 
   const totalPoints = checks.reduce((sum, check) => sum + check.scoreImpact, 0);
   const cappedScore = Math.min(100, totalPoints);
-  const rating = localRatingFromScore(cappedScore);
+  const rating = ratingFromScore(cappedScore);
 
   return {
     score: cappedScore,

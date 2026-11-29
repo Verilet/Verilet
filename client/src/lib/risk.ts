@@ -16,6 +16,8 @@ export function isInsufficientScan(scan: Pick<ScanResult, 'rating' | 'score'>): 
  * @param score Numeric risk score from 0 to 100, or `null` when fewer than 3 checks evaluated.
  * @returns Categorical risk rating tier.
  */
+export function ratingFromScore(score: number): Exclude<Rating, 'INSUFFICIENT_DATA'>;
+export function ratingFromScore(score: number | null): Rating;
 export function ratingFromScore(score: number | null): Rating {
   if (score === null) {
     return 'INSUFFICIENT_DATA';
@@ -70,3 +72,13 @@ export const RATING_TONE: Record<Rating, Tone> = {
   LOW: 'ok',
   INSUFFICIENT_DATA: 'neutral',
 };
+
+/**
+ * Maps a numeric 0–100 score (or `null` when insufficient data) to its UI colour tone.
+ *
+ * @param score Numeric risk score from 0 to 100, or `null` when insufficient data.
+ * @returns Colour tone for the score's rating tier.
+ */
+export function ratingTone(score: number | null): Tone {
+  return RATING_TONE[ratingFromScore(score)];
+}

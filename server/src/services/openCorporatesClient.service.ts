@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-export const openCorpQueryScehma = z.string().trim().min(1);
-export type openCorpQuery = z.infer<typeof openCorpQueryScehma>;
+export const OpenCorporatesQuerySchema = z.string().trim().min(1);
+export type openCorpQuery = z.infer<typeof OpenCorporatesQuerySchema>;
 
-export interface openCorpCompanyRecord {
+export interface OpenCorporatesCompany {
   name: string;
   company_number: string;
   current_status?: string | null;
@@ -22,7 +22,7 @@ export type openCorpErrorTypes =
 
 export interface openCorpResult {
   success: boolean;
-  data: openCorpCompanyRecord | null;
+  data: OpenCorporatesCompany | null;
   error?: openCorpErrorTypes;
 }
 
@@ -48,7 +48,7 @@ const ocResponseSchema = z.object({
 const apiURL = 'https://api.opencorporates.com/v0.4/companies/search';
 const defaultRequestTimeoutMS = 5000;
 
-const theLookupCache = new Map<string, openCorpCompanyRecord | null>();
+const theLookupCache = new Map<string, OpenCorporatesCompany | null>();
 
 export function clearCompanyCache(): void {
   theLookupCache.clear();
@@ -59,7 +59,7 @@ export async function fetchCaliforniaCompany(
   options?: companyOptionsFetched,
 ): Promise<openCorpResult> {
   // Validate so that non-strong or blank inpurs nver reach the cache or the network
-  const validation = openCorpQueryScehma.safeParse(query);
+  const validation = OpenCorporatesQuerySchema.safeParse(query);
   if (!validation.success) {
     return { success: true, data: null };
   }

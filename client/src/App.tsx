@@ -25,7 +25,6 @@ import { readCarArrival } from './lib/carArrival';
 import { isInsufficientScan } from './lib/risk';
 import { loadScans, parseTransientScan, saveScans } from './lib/scanStorage';
 import { readPrefilledListingUrl } from './lib/shareLink';
-import { loadScans, saveScans } from './lib/scanStorage';
 import { readPreviewFlag, savePreviewFlag } from './lib/session';
 import { copyShareText, shareButtonLabel, type ShareStatus } from './lib/share';
 import { checkListing as defaultCheckListing, type CheckListing } from './services/scanService';

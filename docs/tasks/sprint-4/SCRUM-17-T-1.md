@@ -22,9 +22,9 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
         - ocCompanyRecordSchema: z.object({ name: z.string(), company_number: z.string(), current_status: z.string().nullish(), jurisdiction_code: z.string() })
 
-        - ocResponseSchema: z.object({ results: z.object({ companies: z.array(z.object({ company: OpenCorporatesCompanySchema })).optional() }).optional() })
+        - ocResponseSchema: z.object({ results: z.object({ companies: z.array(z.object({ company: ocCompanyRecordSchema  })).optional() }).optional() })
 
-        - Interface OpenCorporatesCompany: { name: string, company_number: string, current_status?: string | null, jurisdiction_code: string }, mirroring OpenCorporatesCompanySchema
+        - Interface OpenCorporatesCompany: { name: string, company_number: string, current_status?: string | null, jurisdiction_code: string }, mirroring ocCompanyRecordSchema
 
 - fetchCaliforniaCompany(query, options?):
 
@@ -38,7 +38,7 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
         - Dispatches fetch with AbortSignal.timeout(5000).
 
-        - On HTTP 200: validates the parsed JSON body with OpenCorporatesResponseSchema.safeParse(). If validation fails, returns { success: false, data: null, error: 'INVALID_RESPONSE' } without caching. Otherwise extracts data?.results?.companies?.[0]?.company ?? null, caches it, and returns { success: true, data: company }.
+        - On HTTP 200: validates the parsed JSON body with ocResponseSchema.safeParse(). If validation fails, returns { success: false, data: null, error: 'INVALID_RESPONSE' } without caching. Otherwise extracts data?.results?.companies?.[0]?.company ?? null, caches it, and returns { success: true, data: company }.
 
         - On HTTP 429: returns { success: false, data: null, error: 'RATE_LIMITED' }.
 
@@ -58,7 +58,7 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
 ## Requirements
 
-- Zod library validates both the Query input via OpenCorporatesQuerySchema and the API response body via OpenCorporatesResponseSchema; the OpenCorporatesCompany TypeScript interface mimics the validated company schema.
+- Zod library validates both the Query input via OpenCorporatesQuerySchema and the API response body via ocResponseSchema; the OpenCorporatesCompany TypeScript interface mimics the validated company schema.
 
 - Pure client layer; zero business scoring or scam flags.
 

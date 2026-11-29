@@ -91,13 +91,6 @@ export async function fetchCaliforniaCompany(
       return { success: false, data: null, error: 'RATE_LIMITED' };
     }
 
-    /*
-    if (!apiResponse.ok) {
-      // inidcation of timeout and/or other 5xx error
-      return { success: false, data: null, error: 'TIMEOUT' };
-    }
-    */
-
     if (apiResponse.status === 401 || apiResponse.status === 403) {
       return { success: false, data: null, error: 'UNAUTHORIZED' };
     }

@@ -51,6 +51,9 @@ export interface GisQueryData {
 interface GisFeatureAttributes {
   APN?: string;
   SITEADD?: string;
+  SITCITY?: string;
+  SITZIP?: string;
+  ASRUSECD?: string;
   CITY?: string;
   ZIP?: string;
   USECODE?: string;
@@ -106,10 +109,12 @@ function stripHashUnit(address: string): string {
  * @return Fully constructed ArcGIS query URL.
  */
 function buildQueryUrl(normalizedAddress: string): string {
-  const escapedAddress = normalizedAddress.replace(/'/g, "''");
+  // County GIS stores only the street portion in SITEADD (city/state/zip live in SITEADD2/SITCITY/SITZIP).
+  const streetAddress = normalizedAddress.split(',')[0].trim();
+  const escapedAddress = streetAddress.replace(/'/g, "''");
   const params = new URLSearchParams({
     where: `SITEADD LIKE '%${escapedAddress}%'`,
-    outFields: 'APN,SITEADD,CITY,ZIP,USECODE,USECDDESC',
+    outFields: 'APN,SITEADD,SITCITY,SITZIP,ASRUSECD,USECDDESC',
     returnGeometry: 'false',
     f: 'json',
   });
@@ -214,9 +219,9 @@ export async function evaluateGisQuery(input?: GisQueryInput | null): Promise<Gi
         parcel: {
           apn: attrs.APN ?? '',
           siteAddress: attrs.SITEADD ?? '',
-          city: attrs.CITY ?? '',
-          zip: attrs.ZIP ?? '',
-          useCode: attrs.USECODE ?? '',
+          city: attrs.SITCITY ?? attrs.CITY ?? '',
+          zip: attrs.SITZIP ?? attrs.ZIP ?? '',
+          useCode: attrs.ASRUSECD ?? attrs.USECODE ?? '',
           useDescription: attrs.USECDDESC ?? '',
         },
       },

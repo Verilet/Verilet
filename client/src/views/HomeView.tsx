@@ -19,6 +19,8 @@ interface HomeViewProps {
   submitError: string | null;
   /** Set when the visitor arrives through a car transition. */
   carArrival?: CarArrivalInfo | null;
+  /** A listing link to start the form with, such as one from a shared result. */
+  initialListingUrl?: string;
 }
 
 /** How many recent scans the home page lists. */
@@ -36,6 +38,7 @@ export default function HomeView({
   submitting,
   submitError,
   carArrival,
+  initialListingUrl,
 }: HomeViewProps) {
   // Titles, dates and ratings are only worked out again when the scans change.
   const recent = useMemo(
@@ -65,6 +68,7 @@ export default function HomeView({
             submitting={submitting}
             submitError={submitError}
             carArrival={carArrival}
+            initialListingUrl={initialListingUrl}
           />
         </section>
 

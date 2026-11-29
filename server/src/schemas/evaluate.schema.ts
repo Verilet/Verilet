@@ -70,6 +70,9 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+/** The largest rent, deposit or fee accepted, to keep obviously wrong numbers out. */
+export const MAX_AMOUNT = 1_000_000;
+
 /** Zod schema validating incoming rental listing payloads for full evaluation. */
 export const EvaluateRequestSchema = z.object({
   /** Optional source listing URL (when provided, must be a valid HTTP/HTTPS URL). */
@@ -81,7 +84,11 @@ export const EvaluateRequestSchema = z.object({
     })
     .nullish(),
   /** Monthly rent price in USD. */
-  rent: z.number().positive('Rent must be greater than 0').finite('Rent must be a finite number'),
+  rent: z
+    .number()
+    .positive('Rent must be greater than 0')
+    .finite('Rent must be a finite number')
+    .max(MAX_AMOUNT, 'Rent must not exceed $1,000,000'),
   /** Space / bedroom category. */
   bedrooms: z.enum(BEDROOM_VALUES, {
     message: 'Bedrooms must be one of: room, studio, 1, 2, 3, 4+',
@@ -96,9 +103,19 @@ export const EvaluateRequestSchema = z.object({
     .transform((val) => (val === '' ? null : val))
     .nullish(),
   /** Requested security deposit in USD. */
-  securityDeposit: z.number().min(0, 'Security deposit must be non-negative').finite().nullish(),
+  securityDeposit: z
+    .number()
+    .min(0, 'Security deposit must be non-negative')
+    .finite()
+    .max(MAX_AMOUNT, 'Security deposit must not exceed $1,000,000')
+    .nullish(),
   /** Requested application screening fee in USD. */
-  applicationFee: z.number().min(0, 'Application fee must be non-negative').finite().nullish(),
+  applicationFee: z
+    .number()
+    .min(0, 'Application fee must be non-negative')
+    .finite()
+    .max(MAX_AMOUNT, 'Application fee must not exceed $1,000,000')
+    .nullish(),
   /** Contact phone number string. */
   contactPhone: z.string().trim().nullish(),
   /** Listing description text. */

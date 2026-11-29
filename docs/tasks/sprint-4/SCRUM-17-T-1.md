@@ -54,21 +54,21 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
 ## Acceptance Criteria
 
-- A successful 200 response with matching company data returns { success: true, data: company }.
+1. A successful 200 response with matching company data returns { success: true, data: company }.
 
-- A successful 200 response with an empty companies list returns { success: true, data: null }.
+2. A successful 200 response with an empty companies list returns { success: true, data: null }.
 
-- Duplicate calls for the same normalized name return the cached result and only trigger fetch once.
+3. Invalid or blank query strings return { success: true, data: null } without calling fetch.
 
-- Requests taking longer than 5000ms abort cleanly and return { success: false, error: 'TIMEOUT' }.
+4. Duplicate calls for the same normalized name return the cached result and only trigger fetch once.
 
-- HTTP 429 rate limit responses return { success: false, error: 'RATE_LIMITED' }.
+5. Missing OPENCORPORATES_API_KEY returns { success: true, data: null, error: 'API_KEY_MISSING' } without dispatching an HTTP request.
 
-- Missing OPENCORPORATES_API_KEY returns { success: true, data: null, error: 'API_KEY_MISSING' } without dispatching an HTTP request.
+6. Requests are sent to the OpenCorporates search endpoint with jurisdiction_code=us_ca, the API token, the URL-encoded query, and a 5000ms timeout signal.
 
-- Invalid or blank query strings return { success: true, data: null } without calling fetch.
+7. HTTP 429 rate limit responses return { success: false, data: null, error: 'RATE_LIMITED' }.
 
-- All tests pass 100% offline using mocked responses.
+8. Timeouts and other failures abort cleanly, never throw, and are not cached. Each returns { success: false, data: null, error } where error is one of: 'TIMEOUT' (requests longer than 5000ms), 'UNAUTHORIZED' (401/403), 'NOT_FOUND' (404), 'UPSTREAM_ERROR' (other non-2xx, such as 500 or 503), 'INVALID_RESPONSE' (200 with a malformed body), or 'NETWORK_ERROR' (any other failure).
 
 ## Tests
 
@@ -86,4 +86,4 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
 - Criterion 7: SCRUM-17-T-1 returns { success: false, data: null, error: 'RATE_LIMITED' } when the mocked response is HTTP 429. It asserts the result is not cached: a follow-up call for the same name after a mocked 200 triggers a second fetch and returns the company.
 
-- Criterion 8: SCRUM-17-T-1 returns { success: false, data: null, error: 'TIMEOUT' } for timeouts and server errors. It evaluates a mocked fetch rejecting with a TimeoutError (and with an AbortError), a mocked HTTP 500, and a mocked HTTP 503, and asserts 'TIMEOUT' each time. It asserts none of these throw, and that none are cached. It asserts the whole suite runs with globalThis.fetch mocked via vi.spyOn and the cache cleared in beforeEach, so no live network call happens.
+- Criterion 8: SCRUM-17-T-1 returns { success: false, data: null, error } for timeouts and other failures, never throws, and never caches the failure. It evaluates a mocked fetch rejecting with a TimeoutError (and with an AbortError) and asserts 'TIMEOUT'; a mocked HTTP 401 and HTTP 403 and asserts 'UNAUTHORIZED'; a mocked HTTP 404 and asserts 'NOT_FOUND'; a mocked HTTP 500 and HTTP 503 and asserts 'UPSTREAM_ERROR'; a mocked HTTP 200 with a malformed body and asserts 'INVALID_RESPONSE'; and a mocked fetch rejecting with a generic Error and asserts 'NETWORK_ERROR'. For each case it asserts a follow-up call after a mocked 200 triggers a second fetch, proving nothing was cached.

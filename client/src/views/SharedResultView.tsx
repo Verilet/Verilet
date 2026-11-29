@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { RatingChip, StatusChip } from '../components/Chip';
 import { scanMeta } from '../lib/format';
-import { RATING_HEADLINE, ratingFromScore, ratingTone } from '../lib/risk';
+import { RATING_HEADLINE, RATING_TONE, ratingFromScore } from '../lib/risk';
 import { checkListingStateFor, readSharedScan } from '../lib/shareLink';
 import '../styles/results.css';
 
@@ -51,7 +51,7 @@ export default function SharedResultView() {
 
   const rating = ratingFromScore(scan.score);
   const headline = RATING_HEADLINE[rating];
-  const tone = ratingTone(scan.score);
+  const tone = RATING_TONE[rating];
 
   return (
     <main className="main main--center">

@@ -1,8 +1,3 @@
-/**
- * Cross-platform duplicate listing search service.
- * Serves SCRUM-64 (find copies of a listing on other rental sites).
- */
-
 import { z } from 'zod';
 
 /** Maximum number of listing copies returned. */
@@ -65,7 +60,7 @@ export const ListingSearchInputSchema = z
       .string()
       .trim()
       .nullish()
-      .transform((address) => (address ? address : null)),
+      .transform((address) => address || null),
     /** Listing photo URLs. */
     photos: z.array(httpUrl()).default([]),
     /** The listing's own URL, never returned as a match. */
@@ -159,20 +154,30 @@ interface CollectedMatch {
 }
 
 /**
- * Normalizes a URL for comparison by removing the query string, hash, and trailing slash.
+ * Parses a search result URL once, so the helpers below can share the parsed URL.
  *
- * @param rawUrl URL to normalize.
- * @return The normalized URL, or null if it is not a valid URL.
+ * @param rawUrl URL text from a search API.
+ * @return The parsed URL, or null if it is not a valid http(s) URL.
  */
-function normalizeUrl(rawUrl: string): string | null {
+function parseHttpUrl(rawUrl: string): URL | null {
   try {
     const url = new URL(rawUrl);
-    url.search = '';
-    url.hash = '';
-    return url.toString().replace(/\/$/, '');
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Normalizes a URL for comparison by removing a leading "www.", the query string, the hash,
+ * and a trailing slash.
+ *
+ * @param url Parsed URL.
+ * @return The normalized URL.
+ */
+function normalizeUrl(url: URL): string {
+  const host = url.hostname.replace(/^www\./, '');
+  return `${url.protocol}//${host}${url.pathname}`.replace(/\/$/, '');
 }
 
 /**
@@ -187,22 +192,13 @@ function isOnDomain(host: string, domain: string): boolean {
 }
 
 /**
- * Returns the site name for a URL, or null if the URL should be dropped: not an http(s)
- * URL, on a blocked site, or a Facebook page outside Marketplace.
+ * Returns the site name for a URL, or null if the URL should be dropped: on a blocked site,
+ * or a Facebook page outside Marketplace.
  *
- * @param rawUrl URL of a search result.
+ * @param url Parsed URL of a search result.
  * @return The hostname without a leading "www.", or null.
  */
-function siteFor(rawUrl: string): string | null {
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return null;
-  }
+function siteFor(url: URL): string | null {
   const host = url.hostname.toLowerCase();
   if (BLOCKED_SITES.some((domain) => isOnDomain(host, domain))) {
     return null;
@@ -221,7 +217,7 @@ function siteFor(rawUrl: string): string | null {
  */
 function cleanTitle(title: string | null | undefined): string | null {
   const cleaned = title?.replace(/<[^>]*>/g, '').trim();
-  return cleaned ? cleaned : null;
+  return cleaned || null;
 }
 
 /**
@@ -257,42 +253,115 @@ async function postJson(
   }
 }
 
+/** An outside search request: where to send it, its headers, and its JSON body. */
+interface SearchRequest {
+  readonly url: string;
+  readonly headers: Record<string, string>;
+  readonly body: unknown;
+}
+
+/**
+ * Runs one outside search and turns any failure into null: a missing API key, a network
+ * error, a timeout, a non-2xx status, or a response that does not match its schema.
+ *
+ * @param apiKey API key for the search, or undefined if it is not configured.
+ * @param buildRequest Builds the request from the API key.
+ * @param readHits Reads search hits from the response body, or returns null if it is malformed.
+ * @return Search hits in the order returned, or null if the search failed.
+ */
+async function runSearch(
+  apiKey: string | undefined,
+  buildRequest: (apiKey: string) => SearchRequest,
+  readHits: (json: unknown) => SearchHit[] | null,
+): Promise<SearchHit[] | null> {
+  if (!apiKey) {
+    return null;
+  }
+  try {
+    const { url, headers, body } = buildRequest(apiKey);
+    return readHits(await postJson(url, headers, body));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validates each raw result and converts the valid ones to search hits; malformed results
+ * are skipped.
+ *
+ * @param items Raw results from a search response.
+ * @param schema Zod schema for one result.
+ * @param toHit Converts a valid result to a search hit.
+ * @return Search hits for the valid results, in order.
+ */
+function collectHits<T>(
+  items: readonly unknown[],
+  schema: z.ZodType<T>,
+  toHit: (item: T) => SearchHit,
+): SearchHit[] {
+  return items.flatMap((item) => {
+    const result = schema.safeParse(item);
+    return result.success ? [toHit(result.data)] : [];
+  });
+}
+
+/**
+ * Reads search hits from a Firecrawl search response.
+ *
+ * @param json Response body.
+ * @return Search hits, or null if the response is malformed.
+ */
+function readFirecrawlHits(json: unknown): SearchHit[] | null {
+  const parsed = FirecrawlResponseSchema.safeParse(json);
+  if (!parsed.success) {
+    return null;
+  }
+  return collectHits(parsed.data.data.web ?? [], FirecrawlResultSchema, (result) => ({
+    url: result.url,
+    title: cleanTitle(result.title),
+  }));
+}
+
+/**
+ * Reads search hits from a Google Cloud Vision response, across all photos in order.
+ *
+ * @param json Response body.
+ * @return Search hits, or null if the response is malformed.
+ */
+function readVisionHits(json: unknown): SearchHit[] | null {
+  const parsed = VisionResponseSchema.safeParse(json);
+  if (!parsed.success) {
+    return null;
+  }
+  const pages = parsed.data.responses.flatMap(
+    (imageResponse) => imageResponse.webDetection?.pagesWithMatchingImages ?? [],
+  );
+  return collectHits(pages, VisionPageSchema, (page) => ({
+    url: page.url,
+    title: cleanTitle(page.pageTitle),
+  }));
+}
+
 /**
  * Searches the web for the address with Firecrawl.
  *
  * @param address Listing address.
  * @return Search hits in the order returned, or null if the search failed.
  */
-async function searchByAddress(address: string): Promise<SearchHit[] | null> {
-  const apiKey = process.env.FIRECRAWL_API_KEY?.trim();
-  if (!apiKey) {
-    return null;
-  }
-  try {
-    const json = await postJson(
-      FIRECRAWL_SEARCH_URL,
-      { Authorization: `Bearer ${apiKey}` },
-      {
+function searchByAddress(address: string): Promise<SearchHit[] | null> {
+  return runSearch(
+    process.env.FIRECRAWL_API_KEY?.trim(),
+    (apiKey) => ({
+      url: FIRECRAWL_SEARCH_URL,
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: {
         query: `"${address.replace(/"/g, '')}" rent`,
         limit: FIRECRAWL_RESULT_LIMIT,
         excludeDomains: BLOCKED_SITES,
       },
-    );
-    const parsed = FirecrawlResponseSchema.safeParse(json);
-    if (!parsed.success) {
-      return null;
-    }
-    const hits: SearchHit[] = [];
-    for (const item of parsed.data.data.web ?? []) {
-      const result = FirecrawlResultSchema.safeParse(item);
-      if (result.success) {
-        hits.push({ url: result.data.url, title: cleanTitle(result.data.title) });
-      }
-    }
-    return hits;
-  } catch {
-    return null;
-  }
+    }),
+    readFirecrawlHits,
+  );
 }
 
 /**
@@ -301,39 +370,21 @@ async function searchByAddress(address: string): Promise<SearchHit[] | null> {
  * @param photos Photo URLs; at most MAX_PHOTOS are sent.
  * @return Pages containing matching images, or null if the search failed.
  */
-async function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | null> {
-  const apiKey = process.env.GOOGLE_VISION_API_KEY?.trim();
-  if (!apiKey) {
-    return null;
-  }
-  try {
-    const json = await postJson(
-      VISION_ANNOTATE_URL,
-      { 'X-Goog-Api-Key': apiKey },
-      {
+function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | null> {
+  return runSearch(
+    process.env.GOOGLE_VISION_API_KEY?.trim(),
+    (apiKey) => ({
+      url: VISION_ANNOTATE_URL,
+      headers: { 'X-Goog-Api-Key': apiKey },
+      body: {
         requests: photos.slice(0, MAX_PHOTOS).map((imageUri) => ({
           image: { source: { imageUri } },
           features: [{ type: 'WEB_DETECTION' }],
         })),
       },
-    );
-    const parsed = VisionResponseSchema.safeParse(json);
-    if (!parsed.success) {
-      return null;
-    }
-    const hits: SearchHit[] = [];
-    for (const imageResponse of parsed.data.responses) {
-      for (const item of imageResponse.webDetection?.pagesWithMatchingImages ?? []) {
-        const page = VisionPageSchema.safeParse(item);
-        if (page.success) {
-          hits.push({ url: page.data.url, title: cleanTitle(page.data.pageTitle) });
-        }
-      }
-    }
-    return hits;
-  } catch {
-    return null;
-  }
+    }),
+    readVisionHits,
+  );
 }
 
 /**
@@ -347,7 +398,8 @@ async function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | 
  */
 export async function findListingCopies(input: ListingSearchInput): Promise<ListingSearchResult> {
   const { address, photos, excludeUrl } = ListingSearchInputSchema.parse(input);
-  const excludeKey = excludeUrl ? normalizeUrl(excludeUrl) : null;
+  const parsedExcludeUrl = excludeUrl ? parseHttpUrl(excludeUrl) : null;
+  const excludeKey = parsedExcludeUrl ? normalizeUrl(parsedExcludeUrl) : null;
 
   // Map keeps insertion order, so address matches stay ahead of photo matches.
   const collected = new Map<string, CollectedMatch>();
@@ -355,9 +407,13 @@ export async function findListingCopies(input: ListingSearchInput): Promise<List
 
   const addHits = (hits: readonly SearchHit[], source: SearchSource): void => {
     for (const hit of hits) {
-      const site = siteFor(hit.url);
-      const key = normalizeUrl(hit.url);
-      if (!site || !key || key === excludeKey) {
+      const url = parseHttpUrl(hit.url);
+      if (!url) {
+        continue;
+      }
+      const site = siteFor(url);
+      const key = normalizeUrl(url);
+      if (!site || key === excludeKey) {
         continue;
       }
       const existing = collected.get(key);

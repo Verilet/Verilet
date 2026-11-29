@@ -11,7 +11,7 @@ const FIRECRAWL_URL = 'https://api.firecrawl.dev/v2/search';
 const VISION_URL = 'https://vision.googleapis.com/v1/images:annotate';
 
 const ADDRESS = '123 Ocean St, Santa Cruz, CA 95060';
-const PHOTO = (n: number) => `https://images.craigslist.org/photo${n}_600x450.jpg`;
+const photo = (n: number) => `https://images.craigslist.org/photo${n}_600x450.jpg`;
 
 /** A Firecrawl result item. */
 const web = (url: string, title = `Title for ${url}`) => ({ url, title, description: '' });
@@ -50,7 +50,10 @@ function mockFetch(handlers: { firecrawl?: Handler; vision?: Handler }) {
 const callsTo = (fetchMock: ReturnType<typeof mockFetch>, prefix: string) =>
   fetchMock.mock.calls.filter(([url]) => String(url).startsWith(prefix));
 
-const bodyOf = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body));
+/** One recorded call to the fetch mock: the URL and the request options. */
+type FetchCall = ReturnType<typeof mockFetch>['mock']['calls'][number];
+
+const bodyOf = (call: FetchCall) => JSON.parse(String(call[1]?.body));
 
 /** A fetch handler that never resolves until its abort signal fires. */
 const hangUntilAborted: Handler = (init) =>
@@ -90,7 +93,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       failedSources: [],
     });
     const [firecrawlCall] = callsTo(fetchMock, FIRECRAWL_URL);
-    expect((firecrawlCall[1] as RequestInit).headers).toMatchObject({
+    expect(firecrawlCall[1]?.headers).toMatchObject({
       Authorization: 'Bearer test-firecrawl-key',
     });
     const body = bodyOf(firecrawlCall);
@@ -105,7 +108,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       vision: () => jsonResponse(visionBody([])),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [PHOTO(1)] });
+    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.matches.map((match) => match.url)).toEqual(urls.slice(0, MAX_MATCHES));
     expect(result.failedSources).toEqual([]);
@@ -116,7 +119,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
     const shared = 'https://www.zillow.com/homedetails/shared/2_zpid';
     const trulia = 'https://www.trulia.com/home/123-ocean';
     const photoOnly = [1, 2, 3, 4].map((i) => `https://hotpads.com/listing/${i}`);
-    const photos = [1, 2, 3, 4, 5, 6].map(PHOTO);
+    const photos = [1, 2, 3, 4, 5, 6].map(photo);
     const fetchMock = mockFetch({
       firecrawl: () => jsonResponse(firecrawlBody([web(shared), web(trulia)])),
       vision: () =>
@@ -149,7 +152,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       firecrawl: () => jsonResponse(firecrawlBody([web('https://www.rent.com/california/a')])),
       vision: () => jsonResponse(visionBody([page('https://www.apartments.com/b/')])),
     });
-    const two = await findListingCopies({ address: ADDRESS, photos: [PHOTO(1)] });
+    const two = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
     expect(two.matches.map((match) => match.matchedBy)).toEqual([['address'], ['photo']]);
     expect(two.failedSources).toEqual([]);
 
@@ -157,7 +160,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       firecrawl: () => jsonResponse(firecrawlBody([])),
       vision: () => jsonResponse(visionBody([])),
     });
-    const none = await findListingCopies({ address: ADDRESS, photos: [PHOTO(1)] });
+    const none = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
     expect(none).toEqual({ matches: [], failedSources: [] });
   });
 
@@ -186,7 +189,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
         ),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [PHOTO(1)] });
+    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.matches.map((match) => match.url)).toEqual([trulia, local]);
   });
@@ -218,7 +221,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
 
     const result = await findListingCopies({
       address: ADDRESS,
-      photos: [PHOTO(1)],
+      photos: [photo(1)],
       excludeUrl: own,
     });
 
@@ -236,8 +239,8 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
   });
 
   it.each([
-    ['no address', { photos: [PHOTO(1)] }],
-    ['a whitespace-only address', { address: '   ', photos: [PHOTO(1)] }],
+    ['no address', { photos: [photo(1)] }],
+    ['a whitespace-only address', { address: '   ', photos: [photo(1)] }],
   ])('[Criterion 7] runs only the photo search for a listing with %s', async (_label, input) => {
     const fetchMock = mockFetch({ vision: () => jsonResponse(visionBody([])) });
 
@@ -271,7 +274,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       vision: () => jsonResponse(visionBody([page(apartments)])),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [PHOTO(1)] });
+    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.matches).toEqual([
       expect.objectContaining({ url: apartments, matchedBy: ['photo'] }),
@@ -287,7 +290,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       vision: hangUntilAborted,
     });
 
-    const pending = findListingCopies({ address: ADDRESS, photos: [PHOTO(1)] });
+    const pending = findListingCopies({ address: ADDRESS, photos: [photo(1)] });
     await vi.advanceTimersByTimeAsync(SEARCH_TIMEOUT_MS);
     const result = await pending;
 
@@ -301,7 +304,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
     vi.stubEnv('FIRECRAWL_API_KEY', '');
     const fetchMock = mockFetch({ vision: () => jsonResponse(visionBody([])) });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [PHOTO(1)] });
+    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.failedSources).toEqual(['address']);
     expect(callsTo(fetchMock, FIRECRAWL_URL)).toHaveLength(0);
@@ -316,7 +319,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
     expect(result).toEqual({ matches: [], failedSources: ['address'] });
   });
 
-  it('skips individual results that are missing a URL and strips HTML from Vision titles', async () => {
+  it('[Criterion 9] skips results that are missing a URL and strips HTML from titles', async () => {
     const zumper = 'https://www.zumper.com/apartment-rentals/1';
     mockFetch({
       vision: () =>
@@ -325,7 +328,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
         ),
     });
 
-    const result = await findListingCopies({ photos: [PHOTO(1)] });
+    const result = await findListingCopies({ photos: [photo(1)] });
 
     expect(result.matches).toEqual([
       { url: zumper, site: 'zumper.com', title: 'Ocean St rentals', matchedBy: ['photo'] },

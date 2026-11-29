@@ -35,6 +35,8 @@ interface ListingFormProps {
   autofillListing?: AutofillListing;
   /** Set when the visitor arrives through a car transition. */
   carArrival?: CarArrivalInfo | null;
+  /** A listing link to start with, such as one from a shared result. */
+  initialListingUrl?: string;
 }
 
 /** Focus order for sequentially highlighting invalid form fields. */
@@ -77,9 +79,13 @@ export default function ListingForm({
   submitError,
   autofillListing = defaultAutofillListing,
   carArrival = null,
+  initialListingUrl = '',
 }: ListingFormProps): ReactElement {
   const baseId = useId();
-  const [values, setValues] = useState<FormValues>(EMPTY_FORM);
+  const [values, setValues] = useState<FormValues>(() => ({
+    ...EMPTY_FORM,
+    listingUrl: initialListingUrl,
+  }));
   const [errors, setErrors] = useState<FormErrors>({});
   const [autofilling, setAutofilling] = useState(false);
   const [autofillMessage, setAutofillMessage] = useState<string | null>(null);

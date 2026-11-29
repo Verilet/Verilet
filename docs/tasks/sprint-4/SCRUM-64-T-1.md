@@ -38,7 +38,7 @@ Serves SCRUM-64. Rental scammers often copy a real listing's photos and address 
   3. If the address search already found `MAX_MATCHES` matches, Vision is not called.
 - Filtering and merging, applied to every result before it is counted:
   - Results on a `BLOCKED_SITES` host, non-Marketplace Facebook pages, and non-http(s) URLs are dropped. This also runs on Firecrawl results, because Firecrawl's `excludeDomains` is not guaranteed to cover subdomains.
-  - URLs are compared after removing the query string, the hash, and a trailing slash.
+  - URLs are compared after removing a leading `www.`, the query string, the hash, and a trailing slash.
   - A result whose normalized URL equals the normalized `excludeUrl` is dropped.
   - A photo result whose URL was already found by the address search is not added again; that match's `matchedBy` becomes `['address', 'photo']`.
 - Matches are returned in the order found (address results first, then photo results), cut to the first `MAX_MATCHES`. Fewer than `MAX_MATCHES` matches, including none, is a normal result.
@@ -46,6 +46,7 @@ Serves SCRUM-64. Rental scammers often copy a real listing's photos and address 
 - If a search fails (network error, non-2xx status, timeout, missing API key, or a response that does not match its Zod schema), that source is added to `failedSources`. The function does not throw for these failures.
 - A search that does not run (no address, no photos, or `MAX_MATCHES` already reached) makes no API call and is not added to `failedSources`.
 - Individual results that don't match the expected shape (e.g. missing `url`) are skipped.
+- HTML tags are removed from result titles (Vision page titles can contain tags such as `<b>`), and a blank title becomes `null`.
 
 ## Requirements
 
@@ -67,6 +68,7 @@ Serves SCRUM-64. Rental scammers often copy a real listing's photos and address 
 6. The listing's own URL (`excludeUrl`) is never returned, even with a different query string or trailing slash.
 7. An address-only listing runs only the address search, a photo-only listing runs only the photo search, and input with no address and no photos, or a photo that isn't a URL, is rejected.
 8. If a search fails or takes longer than 5 seconds, it is named in `failedSources`, the other search still runs when allowed, and the function does not throw.
+9. A search result that is missing its URL is skipped without failing the search, and HTML tags are removed from result titles.
 
 ## Tests
 
@@ -82,3 +84,4 @@ Setup for all: Offline Vitest unit tests. `fetch` is replaced with `vi.stubGloba
 - Criterion 6: `[Criterion 6] never returns the listing being checked`: both searches return the `excludeUrl` with an added query string and trailing slash, plus one other rental listing; asserts only the other listing is returned.
 - Criterion 7: `[Criterion 7] runs only the searches the input supports`: an address with `photos: []` calls only Firecrawl; no address with one photo calls only Vision; `address: '   '` with one photo is treated as photo-only. Each asserts `failedSources: []`. Invalid cases (no address and `photos: []`, `address: null` with no photos, and a valid address with `photos: ['not-a-url']`) each reject with a `ZodError` and `fetch` is never called.
 - Criterion 8: `[Criterion 8] reports a failed search and still runs the other`: case 1: Firecrawl responds 500 and Vision returns a match; asserts the photo match and `failedSources: ['address']`. Case 2: Firecrawl returns 1 result and Vision's `fetch` waits on its abort signal, with fake timers advanced 5000 ms; asserts the address match and `failedSources: ['photo']`. Case 3: `FIRECRAWL_API_KEY` is unset; asserts `'address'` is in `failedSources` and Vision still runs. No case throws.
+- Criterion 9: `[Criterion 9] skips results that are missing a URL and strips HTML from titles`: Vision returns one page with no `url` and one `zumper.com` page titled `<b>Ocean</b> St rentals`; asserts exactly one match, the Zumper page, with title `Ocean St rentals`.

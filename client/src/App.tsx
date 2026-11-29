@@ -22,6 +22,7 @@ import {
 import { AUTH_PATHS, useAuthState } from './auth/authState';
 import Header from './components/Header';
 import { readCarArrival } from './lib/carArrival';
+import { readPrefilledListingUrl } from './lib/shareLink';
 import { loadScans, saveScans } from './lib/scanStorage';
 import { readPreviewFlag, savePreviewFlag } from './lib/session';
 import { copyShareText, shareButtonLabel, type ShareStatus } from './lib/share';
@@ -33,6 +34,7 @@ import HomeView from './views/HomeView';
 import LandingView from './views/LandingView';
 import ResultsView from './views/ResultsView';
 import ScansView from './views/ScansView';
+import SharedResultView from './views/SharedResultView';
 
 /** Props for the app root. */
 interface AppProps {
@@ -199,6 +201,7 @@ function CheckRoute({
 }: CheckRouteProps) {
   const { state } = useLocation();
   const carArrival = useMemo(() => readCarArrival(state), [state]);
+  const initialListingUrl = readPrefilledListingUrl(state);
   if (pending) {
     return <Loading />;
   }
@@ -210,6 +213,7 @@ function CheckRoute({
         submitting={submitting}
         submitError={submitError}
         carArrival={carArrival}
+        initialListingUrl={initialListingUrl}
       />
     );
   }
@@ -219,6 +223,7 @@ function CheckRoute({
       submitting={submitting}
       submitError={submitError}
       carArrival={carArrival}
+      initialListingUrl={initialListingUrl}
     />
   );
 }
@@ -441,6 +446,7 @@ function App({
           }
         />
         <Route path="/how-it-works" element={<AboutView />} />
+        <Route path="/shared/:data" element={<SharedResultView />} />
         <Route
           path="/scans"
           element={

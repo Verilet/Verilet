@@ -77,29 +77,33 @@ export default function SharedResultView() {
         </section>
 
         <section className="card card--details" aria-label="Result details">
-          <p className="details__label">Risk score</p>
-          <p className="score-figure">
-            <span className={`score-figure__value score--${tone}`}>{scan.score}</span>
-            <span className="score-figure__max">/ 100</span>
-          </p>
-          <div
-            className="score-bar"
-            role="meter"
-            aria-label="Risk score"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={scan.score}
-          >
-            <div
-              className={`score-bar__fill score-bar__fill--${tone}`}
-              style={{ width: `${scan.score}%` }}
-            />
-          </div>
-          <div className="score-scale">
-            <span>0 · Low risk</span>
-            <span>High risk · 100</span>
-          </div>
-          <hr className="divider" />
+          {scan.score !== null && (
+            <>
+              <p className="details__label">Risk score</p>
+              <p className="score-figure">
+                <span className={`score-figure__value score--${tone}`}>{scan.score}</span>
+                <span className="score-figure__max">/ 100</span>
+              </p>
+              <div
+                className="score-bar"
+                role="meter"
+                aria-label="Risk score"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={scan.score}
+              >
+                <div
+                  className={`score-bar__fill score-bar__fill--${tone}`}
+                  style={{ width: `${scan.score}%` }}
+                />
+              </div>
+              <div className="score-scale">
+                <span>0 · Low risk</span>
+                <span>High risk · 100</span>
+              </div>
+              <hr className="divider" />
+            </>
+          )}
           <h2 className="details__heading">What we checked</h2>
           <ul className="checks">
             {scan.checks.map((check) => (

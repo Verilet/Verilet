@@ -38,6 +38,7 @@ export const saveScanRequestSchema = z
   })
   .transform((scan) => ({
     ...scan,
+    listingUrl: scan.listingUrl ?? '',
     landlord: scan.landlord ?? '',
     contactPhone: scan.contactPhone ?? '',
     description: scan.description ?? '',

@@ -19,7 +19,7 @@ const checkSchema = new Schema(
 const savedScanSchema = new Schema(
   {
     userId: { type: String, required: true },
-    listingUrl: { type: String, required: true },
+    listingUrl: { type: String, default: '' },
     // Rent must be more than 0, the same rule as saveScanRequestSchema.
     rent: {
       type: Number,

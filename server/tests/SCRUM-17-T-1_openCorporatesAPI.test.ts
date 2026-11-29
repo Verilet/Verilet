@@ -156,6 +156,12 @@ describe('[Criterion 8] Sample Test for Timeout and Error Handling', () => {
     ['HTTP 503', () => buildJsonRes({}, 503), 'UPSTREAM_ERROR'],
     ['HTTP 404', () => buildJsonRes({}, 404), 'NOT_FOUND'],
     ['HTTP 401', () => buildJsonRes({}, 401), 'UNAUTHORIZED'],
+    ['HTTP 403', () => buildJsonRes({}, 403), 'UNAUTHORIZED'],
+    [
+      'Invalid 200 body',
+      () => buildJsonRes({ results: { companies: [{ company: { name: 789 } }] } }),
+      'INVALID_RESPONSE',
+    ],
     ['AbortError', () => Promise.reject(new DOMException('Aborted.', 'AbortError')), 'TIMEOUT'],
     ['TimeoutError', () => Promise.reject(new DOMException('Timeout.', 'TimeoutError')), 'TIMEOUT'],
     [

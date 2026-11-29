@@ -20,9 +20,9 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
         - Type derived via z.infer
 
-        - OpenCorporatesCompanySchema: z.object({ name: z.string(), company_number: z.string(), current_status: z.string().nullish(), jurisdiction_code: z.string() })
+        - ocCompanyRecordSchema: z.object({ name: z.string(), company_number: z.string(), current_status: z.string().nullish(), jurisdiction_code: z.string() })
 
-        - OpenCorporatesResponseSchema: z.object({ results: z.object({ companies: z.array(z.object({ company: OpenCorporatesCompanySchema })).optional() }).optional() })
+        - ocResponseSchema: z.object({ results: z.object({ companies: z.array(z.object({ company: OpenCorporatesCompanySchema })).optional() }).optional() })
 
         - Interface OpenCorporatesCompany: { name: string, company_number: string, current_status?: string | null, jurisdiction_code: string }, mirroring OpenCorporatesCompanySchema
 

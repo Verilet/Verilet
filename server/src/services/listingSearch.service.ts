@@ -154,12 +154,12 @@ interface CollectedMatch {
 }
 
 /**
- * Parses a search result URL once, so the helpers below can share the parsed URL.
+ * Parses a URL once, so the helpers that use it can share the parsed URL.
  *
- * @param rawUrl URL text from a search API.
+ * @param rawUrl URL text, e.g. from a search API.
  * @return The parsed URL, or null if it is not a valid http(s) URL.
  */
-function parseHttpUrl(rawUrl: string): URL | null {
+export function parseHttpUrl(rawUrl: string): URL | null {
   try {
     const url = new URL(rawUrl);
     return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
@@ -187,7 +187,7 @@ function normalizeUrl(url: URL): string {
  * @param domain Domain to compare against.
  * @return True if host is domain or ends with ".domain".
  */
-function isOnDomain(host: string, domain: string): boolean {
+export function isOnDomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
@@ -227,16 +227,18 @@ function cleanTitle(title: string | null | undefined): string | null {
  * @param url Endpoint URL.
  * @param headers Request headers, including authentication.
  * @param body JSON request body.
+ * @param timeoutMs Milliseconds to wait before cancelling the request.
  * @return The parsed response body.
  */
-async function postJson(
+export async function postJson(
   url: string,
   headers: Record<string, string>,
   body: unknown,
+  timeoutMs: number,
 ): Promise<unknown> {
   // A setTimeout-based abort (rather than AbortSignal.timeout) so tests can use fake timers.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -245,7 +247,7 @@ async function postJson(
       signal: controller.signal,
     });
     if (!response.ok) {
-      throw new Error(`Search API responded with status ${response.status}`);
+      throw new Error(`API responded with status ${response.status}`);
     }
     return await response.json();
   } finally {
@@ -253,33 +255,35 @@ async function postJson(
   }
 }
 
-/** An outside search request: where to send it, its headers, and its JSON body. */
-interface SearchRequest {
+/** An outside API request: where to send it, its headers, and its JSON body. */
+export interface ApiRequest {
   readonly url: string;
   readonly headers: Record<string, string>;
   readonly body: unknown;
 }
 
 /**
- * Runs one outside search and turns any failure into null: a missing API key, a network
- * error, a timeout, a non-2xx status, or a response that does not match its schema.
+ * Calls an outside API and turns any failure into null: a missing API key, a network error,
+ * a timeout, a non-2xx status, or a response that does not match its schema.
  *
- * @param apiKey API key for the search, or undefined if it is not configured.
+ * @param apiKey API key, or undefined if it is not configured.
  * @param buildRequest Builds the request from the API key.
- * @param readHits Reads search hits from the response body, or returns null if it is malformed.
- * @return Search hits in the order returned, or null if the search failed.
+ * @param readResponse Reads the result from the response body, or returns null if it is malformed.
+ * @param timeoutMs Milliseconds to wait before cancelling the request.
+ * @return The result, or null if the call failed.
  */
-async function runSearch(
+export async function runApiRequest<T>(
   apiKey: string | undefined,
-  buildRequest: (apiKey: string) => SearchRequest,
-  readHits: (json: unknown) => SearchHit[] | null,
-): Promise<SearchHit[] | null> {
+  buildRequest: (apiKey: string) => ApiRequest,
+  readResponse: (json: unknown) => T | null,
+  timeoutMs: number,
+): Promise<T | null> {
   if (!apiKey) {
     return null;
   }
   try {
     const { url, headers, body } = buildRequest(apiKey);
-    return readHits(await postJson(url, headers, body));
+    return readResponse(await postJson(url, headers, body, timeoutMs));
   } catch {
     return null;
   }
@@ -349,7 +353,7 @@ function readVisionHits(json: unknown): SearchHit[] | null {
  * @return Search hits in the order returned, or null if the search failed.
  */
 function searchByAddress(address: string): Promise<SearchHit[] | null> {
-  return runSearch(
+  return runApiRequest(
     process.env.FIRECRAWL_API_KEY?.trim(),
     (apiKey) => ({
       url: FIRECRAWL_SEARCH_URL,
@@ -361,6 +365,7 @@ function searchByAddress(address: string): Promise<SearchHit[] | null> {
       },
     }),
     readFirecrawlHits,
+    SEARCH_TIMEOUT_MS,
   );
 }
 
@@ -371,7 +376,7 @@ function searchByAddress(address: string): Promise<SearchHit[] | null> {
  * @return Pages containing matching images, or null if the search failed.
  */
 function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | null> {
-  return runSearch(
+  return runApiRequest(
     process.env.GOOGLE_VISION_API_KEY?.trim(),
     (apiKey) => ({
       url: VISION_ANNOTATE_URL,
@@ -384,6 +389,7 @@ function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | null> 
       },
     }),
     readVisionHits,
+    SEARCH_TIMEOUT_MS,
   );
 }
 

@@ -45,6 +45,7 @@ const LAND_USE_CODES: Record<string, LandUseCategory> = {
   '020': 'residential',
   '021': 'residential',
   '030': 'residential',
+  '033': 'residential',
   '041': 'residential',
 
   // Commercial / non-residential
@@ -78,7 +79,7 @@ const SKIPPED_RESULT: LandUseResult = Object.freeze({
 function classifyDescription(description: string): LandUseCategory | null {
   const normalizedDescription = description.trim().toLowerCase();
   if (
-    /\b(single residence|single family|condo(?:minium)?|duplex|multi[- ]?units?|residential|apartment)\b/.test(
+    /\b(single residence|single family|condo(?:minium)?|duplex|triplex|fourplex|multi[- ]?units?|residential|apartment)\b/.test(
       normalizedDescription,
     )
   ) {

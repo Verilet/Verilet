@@ -127,6 +127,17 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
     expect(normalizeAddress('530 High St, Santa Cruz, CA')).toBe('530 HIGH ST, SANTA CRUZ, CA');
   });
 
+  // Criterion 2:
+  // Full street suffixes (e.g., Street, Avenue) are abbreviated to USPS
+  // standard suffixes to match Santa Cruz County GIS SITEADD records.
+  it('[Criterion 2] abbreviates full street suffixes to match county GIS records', () => {
+    expect(normalizeAddress('530 High Street, Santa Cruz, CA')).toBe('530 HIGH ST, SANTA CRUZ, CA');
+    expect(normalizeAddress('100 Ocean Avenue, Santa Cruz, CA')).toBe(
+      '100 OCEAN AVE, SANTA CRUZ, CA',
+    );
+    expect(normalizeAddress('100 Street Road')).toBe('100 STREET RD');
+  });
+
   // Requirement 2:
   // Zod schema accepts valid address payloads.
   it('[Requirement 2] schema accepts string addresses', () => {
@@ -163,7 +174,8 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
       data: {
         status: 'warning',
         flag: 'UNVERIFIED_ADDRESS',
-        message: 'Address could not be verified in Santa Cruz County records',
+        message:
+          'Address could not be verified in Santa Cruz County records. Please double-check that the address was entered correctly.',
         parcel: null,
       },
     });

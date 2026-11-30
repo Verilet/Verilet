@@ -121,6 +121,48 @@ function buildQueryUrl(normalizedAddress: string): string {
   return `${GIS_QUERY_URL}?${params.toString()}`;
 }
 
+/** USPS-style street suffix abbreviations used by Santa Cruz County GIS SITEADD records. */
+const STREET_SUFFIX_ABBREVIATIONS: Record<string, string> = {
+  ALLEY: 'ALY',
+  AVENUE: 'AVE',
+  BOULEVARD: 'BLVD',
+  CIRCLE: 'CIR',
+  COURT: 'CT',
+  DRIVE: 'DR',
+  HIGHWAY: 'HWY',
+  LANE: 'LN',
+  PARKWAY: 'PKWY',
+  PLACE: 'PL',
+  ROAD: 'RD',
+  STREET: 'ST',
+  TERRACE: 'TER',
+  TRAIL: 'TRL',
+};
+
+/**
+ * Normalizes the trailing street suffix on the street-address segment
+ * (e.g., "530 HIGH STREET" -> "530 HIGH ST") while leaving earlier
+ * street-name words untouched (e.g., "100 STREET ROAD" -> "100 STREET RD").
+ *
+ * @param streetSegment Uppercase street portion before any comma.
+ * @return Street segment with trailing suffix abbreviated.
+ */
+function abbreviateStreetSuffix(streetSegment: string): string {
+  const words = streetSegment
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.replace(/\.+$/, ''));
+  if (words.length < 2) {
+    return words.join(' ');
+  }
+  const lastIndex = words.length - 1;
+  const abbreviated = STREET_SUFFIX_ABBREVIATIONS[words[lastIndex]];
+  if (abbreviated) {
+    words[lastIndex] = abbreviated;
+  }
+  return words.join(' ');
+}
+
 /**
  * Normalizes address for GIS parcel lookup
  * "123 High St #42" becomes "123 HIGH ST"
@@ -131,11 +173,16 @@ function buildQueryUrl(normalizedAddress: string): string {
  * @return Uppercase normalized parcel-searchable address.
  */
 export function normalizeAddress(address: string): string {
-  return stripHashUnit(stripUnitDesignator(address))
+  const cleaned = stripHashUnit(stripUnitDesignator(address))
     .trim()
     .replace(/\s*,\s*/g, ', ')
     .replace(/\s+/g, ' ')
     .toUpperCase();
+  const [streetSegment, ...restSegments] = cleaned.split(', ');
+  const normalizedStreet = abbreviateStreetSuffix(streetSegment);
+  return restSegments.length > 0
+    ? `${normalizedStreet}, ${restSegments.join(', ')}`
+    : normalizedStreet;
 }
 
 /** Return when an address is missing and GIS check cannot be done. */
@@ -204,7 +251,8 @@ export async function evaluateGisQuery(input?: GisQueryInput | null): Promise<Gi
         data: {
           status: 'warning',
           flag: 'UNVERIFIED_ADDRESS',
-          message: 'Address could not be verified in Santa Cruz County records',
+          message:
+            'Address could not be verified in Santa Cruz County records. Please double-check that the address was entered correctly.',
           parcel: null,
         },
       };

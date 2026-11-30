@@ -341,7 +341,7 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
       });
       const okGisLandUseCheck = okGisSkippedLandUse.checks.find((check) => check.id === 'landUse');
       expect(okGisLandUseCheck?.status).toBe('SKIPPED');
-      expect(okGisLandUseCheck?.detail).toBe('Land use code not specified; check skipped');
+      expect(okGisLandUseCheck?.detail).toBe('Land use code not specified; check skipped.');
     });
   });
 });

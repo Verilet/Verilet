@@ -143,6 +143,20 @@ function nonEmptyDetail(message: string | null | undefined, fallback: string): s
 }
 
 /**
+ * Ensures a non-empty check detail string ends with terminal punctuation.
+ *
+ * @param text Trimmed detail string.
+ * @returns Detail string ending with '.', '!', or '?'.
+ */
+function ensureTrailingPeriod(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/**
  * Creates bound CheckResult factory methods for a specific diagnostic check id and title.
  *
  * @param id Unique diagnostic check identifier.
@@ -155,7 +169,14 @@ function createCheckBuilder(id: string, title: string): CheckBuilder {
     scoreImpact: number,
     detail: string,
     evidence: string | null = null,
-  ): CheckResult => ({ id, title, status, scoreImpact, detail, evidence });
+  ): CheckResult => ({
+    id,
+    title,
+    status,
+    scoreImpact,
+    detail: ensureTrailingPeriod(detail),
+    evidence,
+  });
 
   return {
     unknown: (detail: string) => build('UNKNOWN', 0, detail, null),
@@ -486,7 +507,8 @@ function normalizeGisQuery(gis: RawChecks['gisQuery']): CheckResult {
 /**
  * Normalizes assessor zoning and land-use worker output into a standard CheckResult.
  * When land-use was skipped because upstream GIS verification failed or found no parcel,
- * surfaces a plain-language UNKNOWN explanation instead of exposing missing parcel fields.
+ * surfaces a plain-language UNKNOWN (service outage) or SKIPPED (no parcel) explanation
+ * instead of exposing missing parcel fields.
  *
  * @param landUse Raw land use evaluation result or worker failure fallback.
  * @param gisCheck Normalized upstream GIS check result.
@@ -507,8 +529,8 @@ function normalizeLandUse(landUse: RawChecks['landUse'], gisCheck: CheckResult):
       );
     }
     if (gisCheck.status === 'FLAG') {
-      return builder.unknown(
-        'Zoning and land use could not be checked because the address was not found in county records.',
+      return builder.skipped(
+        'Zoning and land use check skipped because the address was not found in county records.',
       );
     }
     if (gisCheck.status === 'SKIPPED') {

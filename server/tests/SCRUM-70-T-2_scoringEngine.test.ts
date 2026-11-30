@@ -1254,5 +1254,71 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
       expect(paymentCheck?.status).toBe('FLAG');
       expect(paymentCheck?.scoreImpact).toBe(POINTS_ADVANCE_FEE);
     });
+
+    it('ensures every normalized check detail ends with terminal punctuation', () => {
+      const raw = createCompliantChecks({
+        gisQuery: {
+          success: true,
+          data: {
+            status: 'compliant',
+            flag: null,
+            message: 'Address verified in county parcel records',
+            parcel: {
+              apn: '001-141-35',
+              siteAddress: '530 HIGH ST',
+              city: 'SANTA CRUZ',
+              zip: '95060',
+              useCode: '033',
+              useDescription: '033-TRIPLEX',
+            },
+          },
+        },
+        landUse: {
+          success: true,
+          data: {
+            status: 'compliant',
+            flag: null,
+            message: 'Complies with lawful residential land use',
+            category: 'residential',
+          },
+        },
+      });
+
+      const result = calculateListingScore(raw);
+      for (const check of result.checks) {
+        expect(check.detail).toMatch(/[.!?]$/);
+      }
+    });
+
+    it('marks landUse as SKIPPED when gisQuery flags an unverified address', () => {
+      const raw = createCompliantChecks({
+        gisQuery: {
+          success: true,
+          data: {
+            status: 'warning',
+            flag: 'UNVERIFIED_ADDRESS',
+            message:
+              'Address could not be verified in Santa Cruz County records. Please double-check that the address was entered correctly.',
+            parcel: null,
+          },
+        },
+        landUse: {
+          success: true,
+          data: {
+            status: 'skipped',
+            flag: null,
+            message: 'Land use code not specified; check skipped',
+            category: null,
+          },
+        },
+      });
+
+      const result = calculateListingScore(raw);
+      const landUseCheck = result.checks.find((c) => c.id === 'landUse');
+
+      expect(landUseCheck?.status).toBe('SKIPPED');
+      expect(landUseCheck?.scoreImpact).toBe(0);
+      expect(landUseCheck?.detail).toMatch(/[.!?]$/);
+    });
   });
 });

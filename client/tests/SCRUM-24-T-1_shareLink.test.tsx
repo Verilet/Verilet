@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -146,10 +146,13 @@ describe('SCRUM-24-T-1: shared result links', () => {
       expect(item).toHaveTextContent(check.detail);
       expect(item).toHaveTextContent(check.status);
     }
-    expect(screen.getByRole('link', { name: 'Check your own listing' })).toHaveAttribute(
-      'href',
-      '/check',
-    );
+    expect(screen.getByText('Checked Nov 20, 2026')).toBeInTheDocument();
+
+    // "Check this listing yourself" opens the form with the shared listing's link filled in.
+    const recheck = screen.getByRole('link', { name: 'Check this listing yourself' });
+    expect(recheck).toHaveAttribute('href', '/check');
+    fireEvent.click(recheck);
+    expect(screen.getByLabelText('Listing link')).toHaveValue(SCAN.listingUrl);
   });
 
   it('SCRUM-24-T-1 [Criterion 4] shows the shared result read-only, signed in or not', () => {

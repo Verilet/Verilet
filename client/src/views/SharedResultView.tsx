@@ -3,8 +3,25 @@ import { Link, useParams } from 'react-router-dom';
 import { RatingChip, StatusChip } from '../components/Chip';
 import { scanMeta } from '../lib/format';
 import { RATING_HEADLINE, ratingFromScore, ratingTone } from '../lib/risk';
-import { readSharedScan } from '../lib/shareLink';
+import { checkListingStateFor, readSharedScan } from '../lib/shareLink';
 import '../styles/results.css';
+
+/** Formats the day a shared result was checked, e.g. "Nov 20, 2026". */
+const CHECKED_DATE = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+/**
+ * The day a shared result was checked, so the person can tell an old result from a new one.
+ *
+ * @param createdAt When the result was checked, as an ISO timestamp.
+ * @returns e.g. "Nov 20, 2026".
+ */
+function formatCheckedDate(createdAt: string): string {
+  return CHECKED_DATE.format(new Date(createdAt));
+}
 
 /**
  * A result someone shared, opened from a share link. It is read-only: the details are always
@@ -45,6 +62,7 @@ export default function SharedResultView() {
           </p>
           <div className="summary__meta">
             <p>{scanMeta(scan)}</p>
+            <p>Checked {formatCheckedDate(scan.createdAt)}</p>
           </div>
           <RatingChip rating={rating} />
           <h1 className="summary__title" id="shared-heading">
@@ -52,36 +70,40 @@ export default function SharedResultView() {
           </h1>
           <p className="summary__advice">{headline.advice}</p>
           <div className="actions">
-            <Link to="/check" className="button button--primary">
-              Check your own listing
+            <Link to="/check" state={checkListingStateFor(scan)} className="button button--primary">
+              Check this listing yourself
             </Link>
           </div>
         </section>
 
         <section className="card card--details" aria-label="Result details">
-          <p className="details__label">Risk score</p>
-          <p className="score-figure">
-            <span className={`score-figure__value score--${tone}`}>{scan.score}</span>
-            <span className="score-figure__max">/ 100</span>
-          </p>
-          <div
-            className="score-bar"
-            role="meter"
-            aria-label="Risk score"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={scan.score}
-          >
-            <div
-              className={`score-bar__fill score-bar__fill--${tone}`}
-              style={{ width: `${scan.score}%` }}
-            />
-          </div>
-          <div className="score-scale">
-            <span>0 · Low risk</span>
-            <span>High risk · 100</span>
-          </div>
-          <hr className="divider" />
+          {scan.score !== null && (
+            <>
+              <p className="details__label">Risk score</p>
+              <p className="score-figure">
+                <span className={`score-figure__value score--${tone}`}>{scan.score}</span>
+                <span className="score-figure__max">/ 100</span>
+              </p>
+              <div
+                className="score-bar"
+                role="meter"
+                aria-label="Risk score"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={scan.score}
+              >
+                <div
+                  className={`score-bar__fill score-bar__fill--${tone}`}
+                  style={{ width: `${scan.score}%` }}
+                />
+              </div>
+              <div className="score-scale">
+                <span>0 · Low risk</span>
+                <span>High risk · 100</span>
+              </div>
+              <hr className="divider" />
+            </>
+          )}
           <h2 className="details__heading">What we checked</h2>
           <ul className="checks">
             {scan.checks.map((check) => (

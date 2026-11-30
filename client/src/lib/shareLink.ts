@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BEDROOM_VALUES, PAYMENT_VALUES, type ScanResult } from '../types';
+import { BEDROOM_VALUES, CHECK_STATUS_VALUES, PAYMENT_VALUES, type ScanResult } from '../types';
 
 /** Where shared results open. */
 const SHARED_PATH = '/shared/';
@@ -31,17 +31,17 @@ export const sharedScanSchema = z.strictObject({
   rent: z.number().finite().positive(),
   bedrooms: z.enum(BEDROOM_VALUES),
   location: z.string().max(200),
-  payment: z.enum(PAYMENT_VALUES),
+  payment: z.enum(PAYMENT_VALUES).nullable(),
   securityDeposit: optionalAmount,
   applicationFee: optionalAmount,
-  score: z.number().int().min(0).max(100),
+  score: z.number().int().min(0).max(100).nullable(),
   checks: z
     .array(
       z.strictObject({
         id: z.string().max(60),
         title: z.string().max(120),
         detail: z.string().max(1000),
-        status: z.enum(['FLAG', 'UNKNOWN', 'OK']),
+        status: z.enum(CHECK_STATUS_VALUES),
       }),
     )
     .min(1)
@@ -51,6 +51,39 @@ export const sharedScanSchema = z.strictObject({
 
 /** A result as a share link carries it. */
 export type SharedScan = z.infer<typeof sharedScanSchema>;
+
+/** Router state that opens the form with a shared listing's link already filled in. */
+export interface CheckListingState {
+  /** The listing link to fill in. */
+  prefillListingUrl: string;
+}
+
+/** What `/check` accepts as a link to fill in: an http(s) link of reasonable length. */
+const checkListingStateSchema = z.object({
+  prefillListingUrl: z.string().max(2048).refine(isHttpUrl),
+});
+
+/**
+ * Builds the router state that opens `/check` with a shared listing's link filled in, so the
+ * person can run the real check instead of trusting the shared result.
+ *
+ * @param scan The shared result.
+ * @returns The state to pass to the link to `/check`.
+ */
+export function checkListingStateFor(scan: SharedScan): CheckListingState {
+  return { prefillListingUrl: scan.listingUrl };
+}
+
+/**
+ * Reads the listing link to fill in from the router state `/check` was opened with.
+ *
+ * @param state The router state, from any page.
+ * @returns The link, or an empty string when there isn't a valid one.
+ */
+export function readPrefilledListingUrl(state: unknown): string {
+  const result = checkListingStateSchema.safeParse(state);
+  return result.success ? result.data.prefillListingUrl : '';
+}
 
 /**
  * Picks the shareable fields of a scan.

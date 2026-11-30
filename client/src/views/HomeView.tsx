@@ -4,7 +4,6 @@ import { RatingChip } from '../components/Chip';
 import ListingForm from '../components/ListingForm';
 import type { CarArrivalInfo } from '../lib/carArrival';
 import { formatScanDate, scanShortTitle } from '../lib/format';
-import { ratingFromScore } from '../lib/risk';
 import type { ListingInput, ScanResult } from '../types';
 import '../styles/home.css';
 
@@ -20,6 +19,8 @@ interface HomeViewProps {
   submitError: string | null;
   /** Set when the visitor arrives through a car transition. */
   carArrival?: CarArrivalInfo | null;
+  /** A listing link to start the form with, such as one from a shared result. */
+  initialListingUrl?: string;
 }
 
 /** How many recent scans the home page lists. */
@@ -37,6 +38,7 @@ export default function HomeView({
   submitting,
   submitError,
   carArrival,
+  initialListingUrl,
 }: HomeViewProps) {
   // Titles, dates and ratings are only worked out again when the scans change.
   const recent = useMemo(
@@ -45,7 +47,7 @@ export default function HomeView({
         scan,
         title: scanShortTitle(scan),
         date: formatScanDate(scan.createdAt),
-        rating: ratingFromScore(scan.score),
+        rating: scan.rating,
       })),
     [scans],
   );
@@ -66,6 +68,7 @@ export default function HomeView({
             submitting={submitting}
             submitError={submitError}
             carArrival={carArrival}
+            initialListingUrl={initialListingUrl}
           />
         </section>
 

@@ -22,12 +22,15 @@ const SCAN: ScanResult = {
   description: '',
   photos: [],
   score: 82,
+  rating: 'HIGH',
   checks: [
     {
       id: 'payment',
       title: 'Payment method',
       detail: 'Landlord asks for payment by gift card',
       status: 'FLAG',
+      scoreImpact: 30,
+      evidence: 'gift card',
     },
   ],
 };
@@ -104,7 +107,7 @@ describe('SCRUM-24-T-2: share buttons', () => {
     expect(readSharedScan(dataOf(String(payload.url)))).toMatchObject({
       score: 82,
       location: 'Santa Cruz, CA',
-      checks: SCAN.checks,
+      checks: SCAN.checks.map(({ id, title, detail, status }) => ({ id, title, detail, status })),
     });
     expect(screen.getByRole('button', { name: 'Shared' })).toBeInTheDocument();
   });

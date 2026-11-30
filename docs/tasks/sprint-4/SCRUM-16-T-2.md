@@ -12,7 +12,7 @@ estimate_hours: 5
 
 Serves SCRUM-16 (detect contact anomalies and disguised contact details). This task implements a description-scanning service used to identify potentially suspicious rental listing descriptions containing disguised phone numbers. The service detects spelled-out digit words, compound number words, number sequences connected by words such as "and", and leetspeak character substitutions commonly used by scammers to evade automated platform anti-fraud filters.
 
-The detector supports individual digit words, tens-based compound numbers (such as "thirty one" and "fifty five"), and mixed numeric and spelled-out sequences. It requires at least seven decoded digits and at least two spelled-out number words in a matched sequence to reduce false positives from ordinary prose, dates, and numeric phone numbers followed by an unrelated number word.
+The detector supports individual digit words, tens-based compound numbers (such as "thirty one" and "fifty five"), optional "and" connectors within compound numbers, and mixed numeric and spelled-out sequences. A sequence is considered obfuscated when it contains at least seven decoded digits, at least two spelled-out number words, and more than half of its decoded digits are contributed by spelled-out number words. This additional threshold helps reduce false positives from ordinary prose, dates, and numeric phone numbers followed by unrelated number words.
 
 The service also provides phone number extraction as a fallback when a listing's dedicated phone input is blank, allowing embedded phone numbers to be passed to the area code checker. Missing or unusable descriptions are skipped, and ordinary descriptive prose containing number words is not flagged. Out of scope: MongoDB model and area code database querying (SCRUM-16-T-1), HTTP route integration, and frontend results UI.
 
@@ -34,16 +34,16 @@ The service also provides phone number extraction as a fallback when a listing's
   - Recognize the number words zero through nine, as well as oh, as digit representations.
   - Recognize tens words twenty, thirty, forty, fifty, sixty, seventy, eighty, and ninety.
   - Decode compound numbers by combining a tens word with a following single-digit word, such as "thirty one" as 31 and "fifty five" as 55.
-  - Allow the word "and" to connect number words within a sequence.
-  - Detect a contiguous sequence containing at least seven decoded digits and at least two spelled-out number words. Numeric digit groups and spelled-out numbers may be mixed.
-  - Allow digits and number words to be separated by spaces or punctuation, including commas and hyphens.
+  - Allow the word "and" to connect number words within a sequence, including between a tens word and its following unit word, such as "thirty and one" being decoded as 31.
+  - Detect a contiguous sequence containing at least seven decoded digits, at least two spelled-out number words, and a majority of decoded digits contributed by spelled-out number words. Numeric digit groups and spelled-out numbers may be mixed.
+  - Allow digits and number words to be separated by spaces or punctuation, including commas, hyphens, en dashes, and em dashes.
   - Examples include:
     - eight three one five five five zero one nine nine
     - eight three one - five five five - 0199
     - eight thirty one, five fifty five, zero one nine nine
     - eight and thirty one, five and fifty five, zero one nine nine
     - eight thirty-one, five fifty-five, zero one nine nine
-  - Require at least two spelled-out number words to reduce false positives from ordinary prose, dates, and numeric phone numbers followed by a single unrelated number word.
+  - Apply the spelled-out majority requirement to reduce false positives from ordinary prose, dates, and numeric phone numbers followed by unrelated number words.
 
 - Detect leetspeak substitutions in phone-shaped patterns:
   - Recognize O or o as a substitution for 0.
@@ -85,7 +85,7 @@ The service also provides phone number extraction as a fallback when a listing's
 
 - Support individual spelled-out digit words, tens-based compound numbers, "and" connectors, punctuation separators, mixed numeric and spelled-out sequences, and leetspeak substitutions.
 
-- Require at least seven decoded digits and at least two spelled-out number words in a detected sequence to reduce false positives.
+- Require at least seven decoded digits, at least two spelled-out number words, and a majority of decoded digits contributed by spelled-out number words in a detected sequence to reduce false positives.
 
 - Avoid flagging normal descriptive prose that contains number words without a phone-like sequence.
 
@@ -109,11 +109,11 @@ The service also provides phone number extraction as a fallback when a listing's
 
 ## Acceptance criteria
 
-1. A description containing at least seven decoded phone digits represented by spelled-out number words, such as eight three one five five five zero one nine nine, returns status violation and flag OBFUSCATED_CONTACT, with the matched snippet provided as evidence.
+1. A description containing at least seven decoded phone digits, at least two spelled-out number words, and a majority of digits contributed by spelled-out number words, such as eight three one five five five zero one nine nine, returns status violation and flag OBFUSCATED_CONTACT, with the matched snippet provided as evidence.
 
-2. A description containing a sequence of spelled-out and numeric digits separated by spaces or punctuation, such as eight three one - five five five - 0199, returns status violation and flag OBFUSCATED_CONTACT.
+2. A description containing a sequence of spelled-out and numeric digits separated by spaces or punctuation, such as eight three one - five five five - 0199, returns status violation and flag OBFUSCATED_CONTACT when the sequence meets the detection threshold.
 
-3. A description containing compound number words, such as eight thirty one, five fifty five, or sequences connected by "and", returns status violation when the decoded sequence meets the detection threshold.
+3. A description containing compound number words, such as eight thirty one, five fifty five, or sequences connected by "and" (including "thirty and one"), returns status violation when the decoded sequence meets the detection threshold.
 
 4. A description containing leetspeak character substitutions in a phone-shaped pattern, such as 831-555-O199 or 83I-555-0199, returns status violation and flag OBFUSCATED_CONTACT.
 
@@ -139,11 +139,11 @@ File: server/tests/SCRUM-16-T-2_contactObfuscation.test.ts
 
 Setup for all: Offline unit tests directly invoking the exported description obfuscation detection and phone extraction functions. The service is pure and does not require a live MongoDB connection or external services.
 
-- Criterion 1: Tests spelled-out digit sequences containing at least seven decoded digits and at least two spelled-out number words, including eight three one five five five zero one nine nine, and asserts status violation, flag OBFUSCATED_CONTACT, and the matched snippet as evidence.
+- Criterion 1: Tests spelled-out digit sequences containing at least seven decoded digits, at least two spelled-out number words, and a majority of digits contributed by spelled-out number words, including eight three one five five five zero one nine nine, and asserts status violation, flag OBFUSCATED_CONTACT, and the matched snippet as evidence.
 
 - Criterion 2: Tests mixed spelled-out and numeric digit sequences separated by spaces or punctuation, including eight three one - five five five - 0199, and asserts status violation and the expected evidence.
 
-- Criterion 3: Tests compound number words and sequences connected by "and", including eight thirty one, five fifty five and eight and thirty one, five and fifty five. Also tests hyphenated compound number words.
+- Criterion 3: Tests compound number words and sequences connected by "and", including eight thirty one, five fifty five, eight and thirty one, five and fifty five, and thirty and one. Also tests hyphenated compound number words.
 
 - Criterion 4: Tests leetspeak phone patterns such as 831-555-O199 and 83I-555-0199, asserting status violation and flag OBFUSCATED_CONTACT.
 

@@ -52,7 +52,7 @@ const DIGIT_WORDS: Record<string, string> = {
 
 /** Pattern for a number word, connector, or numeric digit group. */
 const NUMBER_TOKEN_PATTERN =
-  '(?:zero|one|two|three|four|five|six|seven|eight|nine|oh|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|and|\\d+)';
+  '(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|zero|one|two|three|four|five|six|seven|eight|nine|oh|and|\\d+)';
 
 /**
  * Matches sequences of spelled-out digits and/or numeric groups.
@@ -60,7 +60,7 @@ const NUMBER_TOKEN_PATTERN =
  * count is checked separately.
  */
 const NUMBER_SEQUENCE_REGEX = new RegExp(
-  `(?<![A-Za-z0-9])${NUMBER_TOKEN_PATTERN}(?:[\\s.,;:()[\\]{}\\-/\\\\]+${NUMBER_TOKEN_PATTERN})+(?![A-Za-z0-9])`,
+  `(?<![A-Za-z0-9])${NUMBER_TOKEN_PATTERN}(?:[\\s.,;:()[\\]{}\\-/\\\\–—]+${NUMBER_TOKEN_PATTERN})+(?![A-Za-z0-9])`,
   'gi',
 );
 
@@ -108,19 +108,23 @@ function violationResult(evidence: string): ContactObfuscationResult {
  * Individual number words represent individual digits.
  * A tens word followed by a unit word is combined:
  * "thirty one" becomes "31".
- * The word "and" is ignored as a spoken-number connector.
+ * An optional "and" connector is allowed between the tens word and
+ * its unit word, so "thirty and one" also becomes "31".
+ * Other "and" connectors are ignored.
  */
 function decodeNumberSequence(sequence: string): {
   decoded: string;
   numberWordCount: number;
+  spelledOutDigitCount: number;
 } {
   const tokens =
     sequence.match(
-      /zero|one|two|three|four|five|six|seven|eight|nine|oh|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|and|\d+/gi,
+      /twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|zero|one|two|three|four|five|six|seven|eight|nine|oh|and|\d+/gi,
     ) ?? [];
 
   let decoded = '';
   let numberWordCount = 0;
+  let spelledOutDigitCount = 0;
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index].toLowerCase();
@@ -134,16 +138,25 @@ function decodeNumberSequence(sequence: string): {
     if (tensDigit !== undefined) {
       numberWordCount += 1;
       decoded += tensDigit;
+      spelledOutDigitCount += 1;
 
-      const nextToken = tokens[index + 1]?.toLowerCase();
+      let nextIndex = index + 1;
+
+      if (tokens[nextIndex]?.toLowerCase() === 'and') {
+        nextIndex += 1;
+      }
+
+      const nextToken = tokens[nextIndex]?.toLowerCase();
       const unitDigit = nextToken ? DIGIT_WORDS[nextToken] : undefined;
 
       if (unitDigit !== undefined) {
         decoded += unitDigit;
         numberWordCount += 1;
-        index += 1;
+        spelledOutDigitCount += 1;
+        index = nextIndex;
       } else {
         decoded += '0';
+        spelledOutDigitCount += 1;
       }
 
       continue;
@@ -154,22 +167,25 @@ function decodeNumberSequence(sequence: string): {
     if (digit !== undefined) {
       decoded += digit;
       numberWordCount += 1;
+      spelledOutDigitCount += 1;
       continue;
     }
 
     decoded += token;
   }
 
-  return { decoded, numberWordCount };
+  return { decoded, numberWordCount, spelledOutDigitCount };
 }
 
 /**
- * Checks whether a sequence contains at least seven decoded digits
- * and at least two spelled-out number words.
+ * Checks whether a sequence contains at least seven decoded digits,
+ * at least two spelled-out number words, and a majority of digits
+ * contributed by spelled-out number words.
  */
 function isObfuscatedNumberSequence(sequence: string): boolean {
-  const { decoded, numberWordCount } = decodeNumberSequence(sequence);
-  return decoded.length >= 7 && numberWordCount >= 2;
+  const { decoded, numberWordCount, spelledOutDigitCount } = decodeNumberSequence(sequence);
+
+  return decoded.length >= 7 && numberWordCount >= 2 && spelledOutDigitCount > decoded.length / 2;
 }
 
 /**

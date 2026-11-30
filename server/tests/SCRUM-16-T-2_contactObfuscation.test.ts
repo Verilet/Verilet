@@ -6,8 +6,9 @@ import {
 } from '../src/services/contactObfuscation.service.js';
 
 // Criterion 1:
-// Spelled-out sequences containing at least seven decoded digits and
-// at least two spelled-out number words are violations.
+// Spelled-out and mixed sequences containing at least seven decoded digits,
+// at least two spelled-out number words, and a majority of decoded
+// digits contributed by spelled-out number words are violations.
 // The matched sequence is returned as evidence.
 describe('detectObfuscatedContact - spelled-out numbers', () => {
   it('SCRUM-16-T-2 detects a 10-digit spelled-out phone number', () => {
@@ -54,6 +55,42 @@ describe('detectObfuscatedContact - spelled-out numbers', () => {
       },
     });
   });
+
+  it('SCRUM-16-T-2 detects a spelled-out number separated by an en dash', () => {
+    const result = detectObfuscatedContact(
+      'Contact me at eight three one – five five five – zero one nine nine',
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        status: 'violation',
+        flag: 'OBFUSCATED_CONTACT',
+        evidence: 'eight three one – five five five – zero one nine nine',
+      },
+    });
+  });
+});
+
+// Regression tests:
+// Tens words must be decoded before their single-digit prefixes.
+describe('detectObfuscatedContact - tens word decoding', () => {
+  it.each(['ninety', 'eighty', 'seventy', 'sixty'])(
+    'SCRUM-16-T-2 correctly decodes repeated %s words',
+    (word) => {
+      const description = `${word} ${word} ${word} ${word}`;
+      const result = detectObfuscatedContact(description);
+
+      expect(result).toMatchObject({
+        success: true,
+        data: {
+          status: 'violation',
+          flag: 'OBFUSCATED_CONTACT',
+          evidence: description,
+        },
+      });
+    },
+  );
 });
 
 // Criterion 2:
@@ -74,14 +111,27 @@ describe('detectObfuscatedContact - mixed number sequences', () => {
   });
 
   it('SCRUM-16-T-2 detects another mixed spelled-out and numeric sequence', () => {
-    const result = detectObfuscatedContact('Reach me at 831 five five five 0199');
+    const result = detectObfuscatedContact('Reach me at 831 five five five zero one nine nine');
 
     expect(result).toMatchObject({
       success: true,
       data: {
         status: 'violation',
         flag: 'OBFUSCATED_CONTACT',
-        evidence: '831 five five five 0199',
+        evidence: '831 five five five zero one nine nine',
+      },
+    });
+  });
+
+  it('SCRUM-16-T-2 accepts mixed numbers when spelled-out digits are not the majority', () => {
+    const result = detectObfuscatedContact('Reach me at 831 five five five 0199');
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        status: 'compliant',
+        flag: null,
+        evidence: null,
       },
     });
   });
@@ -135,6 +185,21 @@ describe('detectObfuscatedContact - compound number sequences', () => {
       },
     });
   });
+
+  it('SCRUM-16-T-2 detects tens followed by and and a unit word', () => {
+    const result = detectObfuscatedContact(
+      'Contact me at eight thirty and one, five fifty and five, zero one nine nine',
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        status: 'violation',
+        flag: 'OBFUSCATED_CONTACT',
+        evidence: 'eight thirty and one, five fifty and five, zero one nine nine',
+      },
+    });
+  });
 });
 
 // Criterion 4:
@@ -175,6 +240,37 @@ describe('detectObfuscatedContact - clean descriptions', () => {
         status: 'compliant',
         flag: null,
         message: 'No contact obfuscation detected in description',
+        evidence: null,
+      },
+    });
+  });
+
+  // Regression tests:
+  // Numeric dates and phone numbers followed by multiple unrelated
+  // number words must remain compliant.
+  it('SCRUM-16-T-2 does not flag a date followed by multiple number words', () => {
+    const result = detectObfuscatedContact('Lease starts 12/01/2025 – one, two or three bedrooms');
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        status: 'compliant',
+        flag: null,
+        evidence: null,
+      },
+    });
+  });
+
+  it('SCRUM-16-T-2 does not flag a numeric phone followed by multiple number words', () => {
+    const result = detectObfuscatedContact(
+      'Call 831-555-0199, one, two or three of our agents can help',
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        status: 'compliant',
+        flag: null,
         evidence: null,
       },
     });

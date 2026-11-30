@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, type RenderResult } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
@@ -44,7 +44,7 @@ const replaced: string[] = [];
  * @param name The property, e.g. `share` or `clipboard`.
  * @param value What it should be; undefined removes it.
  */
-function setNavigator(name: 'share' | 'clipboard', value: unknown) {
+function setNavigator(name: 'share' | 'clipboard', value: unknown): void {
   Object.defineProperty(navigator, name, { configurable: true, writable: true, value });
   replaced.push(name);
 }
@@ -62,7 +62,7 @@ afterEach(() => {
  * @param path The page to open.
  * @returns The render result.
  */
-function renderAt(path: string) {
+function renderAt(path: string): RenderResult {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App loggedIn initialScans={[SCAN]} />
@@ -75,7 +75,7 @@ function renderAt(path: string) {
  *
  * @param button The share button.
  */
-async function press(button: HTMLElement) {
+async function press(button: HTMLElement): Promise<void> {
   await act(async () => {
     fireEvent.click(button);
   });
@@ -93,14 +93,14 @@ function dataOf(url: string): string {
 
 describe('SCRUM-24-T-2: share buttons', () => {
   it("SCRUM-24-T-2 [Criterion 1] opens the share sheet with the result's link", async () => {
-    const share = vi.fn(async () => undefined);
+    const share = vi.fn<(data: ShareData) => Promise<void>>(async () => undefined);
     setNavigator('share', share);
     renderAt('/results/scan-1');
 
     await press(screen.getByRole('button', { name: 'Share result' }));
 
     expect(share).toHaveBeenCalledTimes(1);
-    const [payload] = share.mock.calls[0] as unknown as [ShareData];
+    const [payload] = share.mock.calls[0];
     expect(payload.title).toBe('Verilet result');
     expect(payload.text).toBe(shareText(SCAN));
     expect(payload.url).toMatch(new RegExp(`^${window.location.origin}/shared/[A-Za-z0-9_-]+$`));
@@ -119,7 +119,7 @@ describe('SCRUM-24-T-2: share buttons', () => {
         throw new DOMException('Share canceled', 'AbortError');
       }),
     );
-    const writeText = vi.fn(async () => undefined);
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
     setNavigator('clipboard', { writeText });
     const { container } = renderAt('/results/scan-1');
 
@@ -131,7 +131,7 @@ describe('SCRUM-24-T-2: share buttons', () => {
   });
 
   it('SCRUM-24-T-2 [Criterion 3] copies the summary and link without a share sheet', async () => {
-    const writeText = vi.fn(async () => undefined);
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
     setNavigator('share', undefined);
     setNavigator('clipboard', { writeText });
     renderAt('/results/scan-1');
@@ -139,7 +139,7 @@ describe('SCRUM-24-T-2: share buttons', () => {
     await press(screen.getByRole('button', { name: 'Share result' }));
 
     expect(writeText).toHaveBeenCalledTimes(1);
-    const [copied] = writeText.mock.calls[0] as unknown as [string];
+    const [copied] = writeText.mock.calls[0];
     const [summary, link] = copied.split('\n');
     expect(summary).toBe(shareText(SCAN));
     expect(readSharedScan(dataOf(link))).toMatchObject({ score: 82 });
@@ -168,14 +168,14 @@ describe('SCRUM-24-T-2: share buttons', () => {
 
   it('SCRUM-24-T-2 [Criterion 5] shares a My scans row and announces it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const share = vi.fn(async () => undefined);
+    const share = vi.fn<(data: ShareData) => Promise<void>>(async () => undefined);
     setNavigator('share', share);
     const { container } = renderAt('/scans');
     const title = '2 bed · $1,200 · Santa Cruz, CA';
 
     await press(screen.getByRole('button', { name: `Share result for ${title}` }));
 
-    const [payload] = share.mock.calls[0] as unknown as [ShareData];
+    const [payload] = share.mock.calls[0];
     expect(readSharedScan(dataOf(String(payload.url)))).toMatchObject({ score: 82 });
     const row = within(screen.getByRole('button', { name: `Shared result for ${title}` }));
     expect(row.getByText('Shared')).toBeInTheDocument();

@@ -392,7 +392,7 @@ function App({
    *
    * @param scan The scan to share.
    */
-  async function handleShare(scan: ScanResult) {
+  async function handleShare(scan: ScanResult): Promise<void> {
     const outcome = await shareScan(scan);
     if (outcome === 'cancelled') {
       return;

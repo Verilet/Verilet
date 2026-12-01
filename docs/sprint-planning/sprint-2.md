@@ -131,11 +131,24 @@ _User stories and items from the Jira backlog (Sprint 2: October 22 – November
 
 - **Document Name / Chart Label:** Sprint 2 Initial Burnup Chart - Project Verilet
 - **Hosting & Location:** The initial burnup chart is hosted in Google Sheets and tracks progress toward sprint completion. The initial baseline chart is embedded above and archived in the repository at `docs/assets/sprint_2_initial_burnup.svg`.
-- **Baseline Scope:** Plotted at 50.0 total ideal work hours across 14 sprint days (October 22, 20206 – November 4, 2026), starting at Day 0 with 0 completed hours and a planned completion trajectory averaging ~3.6 ideal hours/day across the 5-person team.
+- **Baseline Scope:** Plotted at 50.0 total ideal work hours across 14 sprint days (October 22, 2026 – November 4, 2026), starting at Day 0 with 0 completed hours and a planned completion trajectory averaging ~3.6 ideal hours/day across the 5-person team.
 
 ---
 
 ## Initial Scrum Board
+
+The team manages its Scrum board exclusively and digitally via Jira at:  
+[**Jira Scrum Board (Project SCRUM, Board 1)**](https://slugsafe.atlassian.net/jira/software/projects/SCRUM/boards/1).
+
+The digital board is organized into standard Jira workflow columns (**To Do**, **In Progress**, **In Review**, and **Done**), with tasks mapped directly to their parent work items:
+
+| Jira Key       | Work Item / User Story Summary                          | Tasks Not Started (To Do)                                                                                | Tasks in Progress                                                  | Status at Sprint Kickoff |
+| :------------- | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------- | :----------------------- |
+| **`SCRUM-15`** | Fill out a simple rental listing form (8 pts · Devarsh) | _(None)_                                                                                                 | `SCRUM-15-T-1`: Manual form implementation (Devarsh)               | In Progress              |
+| **`SCRUM-48`** | Short explanation of Verilet (5 pts · Devarsh)          | `SCRUM-48-T-8`: Interactive four-tier explanation (5h)                                                   | `SCRUM-48-T-7`: Three-step layout & wireframes (4h · Devarsh)      | To Do / Active           |
+| **`SCRUM-3`**  | Paste listing link to extract details (8 pts · Aubrey)  | `SCRUM-3-T-2`: Craigslist scraper (6h); `SCRUM-3-T-3`: URL input (5h); `SCRUM-3-T-4`: Form redirect (5h) | `SCRUM-3-T-1`: Scrape endpoint & metadata extraction (4h · Aubrey) | To Do / Active           |
+| **`SCRUM-18`** | High-risk payment method alerts (5 pts · Lars)          | `SCRUM-18-T-2`: P2P payment and advance deposit detection (6h)                                           | `SCRUM-18-T-1`: Untraceable payment scanner (6h · Lars)            | To Do / Active           |
+| **`SCRUM-19`** | Below-market rental price alert (5 pts · Yifei)         | `SCRUM-19-T-1`: Rental price outlier service (6h); SCRUM-19-T-3: MongoDB test database (3h)              | `SCRUM-19-T-2`: HUD rent benchmarks (5h · Yifei)                   | To Do / Active           |
 
 ---
 

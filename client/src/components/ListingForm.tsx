@@ -409,7 +409,7 @@ export default function ListingForm({
             className="input"
             type="text"
             autoComplete="off"
-            placeholder="e.g. Santa Cruz, CA"
+            placeholder="e.g. 530 High St, Santa Cruz, CA 95060"
             value={values.location}
             onChange={handleChange('location')}
             aria-invalid={errors.location ? true : undefined}

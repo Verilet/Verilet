@@ -51,6 +51,9 @@ export interface GisQueryData {
 interface GisFeatureAttributes {
   APN?: string;
   SITEADD?: string;
+  SITCITY?: string;
+  SITZIP?: string;
+  ASRUSECD?: string;
   CITY?: string;
   ZIP?: string;
   USECODE?: string;
@@ -106,14 +109,58 @@ function stripHashUnit(address: string): string {
  * @return Fully constructed ArcGIS query URL.
  */
 function buildQueryUrl(normalizedAddress: string): string {
-  const escapedAddress = normalizedAddress.replace(/'/g, "''");
+  // County GIS stores only the street portion in SITEADD (city/state/zip live in SITEADD2/SITCITY/SITZIP).
+  const streetAddress = normalizedAddress.split(',')[0].trim();
+  const escapedAddress = streetAddress.replace(/'/g, "''");
   const params = new URLSearchParams({
     where: `SITEADD LIKE '%${escapedAddress}%'`,
-    outFields: 'APN,SITEADD,CITY,ZIP,USECODE,USECDDESC',
+    outFields: 'APN,SITEADD,SITCITY,SITZIP,ASRUSECD,USECDDESC',
     returnGeometry: 'false',
     f: 'json',
   });
   return `${GIS_QUERY_URL}?${params.toString()}`;
+}
+
+/** USPS-style street suffix abbreviations used by Santa Cruz County GIS SITEADD records. */
+const STREET_SUFFIX_ABBREVIATIONS: Record<string, string> = {
+  ALLEY: 'ALY',
+  AVENUE: 'AVE',
+  BOULEVARD: 'BLVD',
+  CIRCLE: 'CIR',
+  COURT: 'CT',
+  DRIVE: 'DR',
+  HIGHWAY: 'HWY',
+  LANE: 'LN',
+  PARKWAY: 'PKWY',
+  PLACE: 'PL',
+  ROAD: 'RD',
+  STREET: 'ST',
+  TERRACE: 'TER',
+  TRAIL: 'TRL',
+};
+
+/**
+ * Normalizes the trailing street suffix on the street-address segment
+ * (e.g., "530 HIGH STREET" -> "530 HIGH ST") while leaving earlier
+ * street-name words untouched (e.g., "100 STREET ROAD" -> "100 STREET RD").
+ *
+ * @param streetSegment Uppercase street portion before any comma.
+ * @return Street segment with trailing suffix abbreviated.
+ */
+function abbreviateStreetSuffix(streetSegment: string): string {
+  const words = streetSegment
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.replace(/\.+$/, ''));
+  if (words.length < 2) {
+    return words.join(' ');
+  }
+  const lastIndex = words.length - 1;
+  const abbreviated = STREET_SUFFIX_ABBREVIATIONS[words[lastIndex]];
+  if (abbreviated) {
+    words[lastIndex] = abbreviated;
+  }
+  return words.join(' ');
 }
 
 /**
@@ -126,11 +173,16 @@ function buildQueryUrl(normalizedAddress: string): string {
  * @return Uppercase normalized parcel-searchable address.
  */
 export function normalizeAddress(address: string): string {
-  return stripHashUnit(stripUnitDesignator(address))
+  const cleaned = stripHashUnit(stripUnitDesignator(address))
     .trim()
     .replace(/\s*,\s*/g, ', ')
     .replace(/\s+/g, ' ')
     .toUpperCase();
+  const [streetSegment, ...restSegments] = cleaned.split(', ');
+  const normalizedStreet = abbreviateStreetSuffix(streetSegment);
+  return restSegments.length > 0
+    ? `${normalizedStreet}, ${restSegments.join(', ')}`
+    : normalizedStreet;
 }
 
 /** Return when an address is missing and GIS check cannot be done. */
@@ -199,7 +251,8 @@ export async function evaluateGisQuery(input?: GisQueryInput | null): Promise<Gi
         data: {
           status: 'warning',
           flag: 'UNVERIFIED_ADDRESS',
-          message: 'Address could not be verified in Santa Cruz County records',
+          message:
+            'Address could not be verified in Santa Cruz County records. Please double-check that the address was entered correctly.',
           parcel: null,
         },
       };
@@ -214,9 +267,9 @@ export async function evaluateGisQuery(input?: GisQueryInput | null): Promise<Gi
         parcel: {
           apn: attrs.APN ?? '',
           siteAddress: attrs.SITEADD ?? '',
-          city: attrs.CITY ?? '',
-          zip: attrs.ZIP ?? '',
-          useCode: attrs.USECODE ?? '',
+          city: attrs.SITCITY ?? attrs.CITY ?? '',
+          zip: attrs.SITZIP ?? attrs.ZIP ?? '',
+          useCode: attrs.ASRUSECD ?? attrs.USECODE ?? '',
           useDescription: attrs.USECDDESC ?? '',
         },
       },

@@ -227,6 +227,24 @@ describe('SCRUM-20-T-2 Land Use Service', () => {
     });
   });
 
+  // Criterion 1:
+  // Triplex assessor codes and descriptions (e.g., 033-TRIPLEX) classify as residential.
+  it('SCRUM-20-T-2 classifies triplex code 033 as residential', () => {
+    const result = evaluateLandUse({
+      useCode: '033',
+      useDescription: '033-TRIPLEX',
+    });
+    expect(result).toEqual({
+      success: true,
+      data: {
+        status: 'compliant',
+        flag: null,
+        message: 'Complies with lawful residential land use',
+        category: 'residential',
+      },
+    });
+  });
+
   // Criterion 4:
   // Unknown codes and descriptions return skipped status.
   it('SCRUM-20-T-2 returns skipped for unknown land-use information', () => {

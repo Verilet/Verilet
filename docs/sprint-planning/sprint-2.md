@@ -29,7 +29,7 @@ _User stories and items from the Jira backlog (Sprint 2: October 22 – November
   1. Implement a manual rental listing form with inputs for rent, property address, space type, and listing description (SCRUM-15-T-1).
   2. Implement input validation and prepare the form to submit listing information for verification.
 
-**Total for user story 1:** Implementation and validation effort to be confirmed from the original Jira estimates.
+**Total for user story 1:** 9 ideal hours (4 hours for manual form implementation; 5 hours for input validation and submission preparation).
 
 ---
 
@@ -94,10 +94,9 @@ _User stories and items from the Jira backlog (Sprint 2: October 22 – November
 
 ### Total Planned Sprint Effort
 
-- **Sprint 1 Carried-Over Scope:** 5.0 ideal work hours across 2 items (`SCRUM-12` [4h], Definition of Done [1h]).
-- **New Stories Scope:** Task estimates currently total at least 30.0 ideal work hours
-- **Total Planned Sprint 2 Scope:** About 50.0 ideal work hours across 5 user stories.
-- **Average Task Size:** About 5 ideal hours per task.
+- **Total Planned Sprint 2 Scope:** 64.0 ideal work hours across 5 user stories.
+- **Total Estimated Tasks:** 13 tasks.
+- **Average Task Size:** Approximately 4.9 ideal hours per task.
 
 ---
 
@@ -113,7 +112,7 @@ _User stories and items from the Jira backlog (Sprint 2: October 22 – November
 
 ## Initial Task Assignment
 
-- **Devarsh Krishnan Jayakrishnan:** User Story 1 (`SCRUM-15`: "As a student, I want to fill out a simple form about a rental listing..."), Initial Task: Implement the manual rental listing form with inputs for rent, address, space type, and listing description.
+- **Devarsh Krishnan Jayakrishnan:** User Story 1 (`SCRUM-15`: "As a student, I want to fill out a simple form about a rental listing..."), Initial Task: Implement the manual rental listing form with inputs for rent, address, space type, and listing description (`SCRUM-15-T-1`).
 
 - **Devarsh Krishnan Jayakrishnan:** User Story 2 (`SCRUM-48`: "As a student, I want a short explanation of how Verilet works..."), Initial Task: Design the Check page's three-step explanation layout and wireframes (`SCRUM-48-T-7`).
 
@@ -131,7 +130,7 @@ _User stories and items from the Jira backlog (Sprint 2: October 22 – November
 
 - **Document Name / Chart Label:** Sprint 2 Initial Burnup Chart - Project Verilet
 - **Hosting & Location:** The initial burnup chart is hosted in Google Sheets and tracks progress toward sprint completion. The initial baseline chart is embedded above and archived in the repository at `docs/assets/sprint_2_initial_burnup.svg`.
-- **Baseline Scope:** Plotted at 50.0 total ideal work hours across 14 sprint days (October 22, 2026 – November 4, 2026), starting at Day 0 with 0 completed hours and a planned completion trajectory averaging ~3.6 ideal hours/day across the 5-person team.
+- **Baseline Scope:** Plotted at 64.0 total ideal work hours across 14 sprint days (October 22, 2026 – November 4, 2026), starting at Day 0 with 0 completed hours and a planned completion trajectory averaging ~4.6 ideal hours/day across the 5-person team.
 
 ---
 
@@ -148,7 +147,7 @@ The digital board is organized into standard Jira workflow columns (**To Do**, *
 | **`SCRUM-48`** | Short explanation of Verilet (5 pts · Devarsh)          | `SCRUM-48-T-8`: Interactive four-tier explanation (5h)                                                   | `SCRUM-48-T-7`: Three-step layout & wireframes (4h · Devarsh)      | To Do / Active           |
 | **`SCRUM-3`**  | Paste listing link to extract details (8 pts · Aubrey)  | `SCRUM-3-T-2`: Craigslist scraper (6h); `SCRUM-3-T-3`: URL input (5h); `SCRUM-3-T-4`: Form redirect (5h) | `SCRUM-3-T-1`: Scrape endpoint & metadata extraction (4h · Aubrey) | To Do / Active           |
 | **`SCRUM-18`** | High-risk payment method alerts (5 pts · Lars)          | `SCRUM-18-T-2`: P2P payment and advance deposit detection (6h)                                           | `SCRUM-18-T-1`: Untraceable payment scanner (6h · Lars)            | To Do / Active           |
-| **`SCRUM-19`** | Below-market rental price alert (5 pts · Yifei)         | `SCRUM-19-T-1`: Rental price outlier service (6h); SCRUM-19-T-3: MongoDB test database (3h)              | `SCRUM-19-T-2`: HUD rent benchmarks (5h · Yifei)                   | To Do / Active           |
+| **`SCRUM-19`** | Below-market rental price alert (5 pts · Yifei)         | `SCRUM-19-T-1`: Rental price outlier service (6h); `SCRUM-19-T-3`: MongoDB test database (3h)            | `SCRUM-19-T-2`: HUD rent benchmarks (5h · Yifei)                   | To Do / Active           |
 
 ---
 

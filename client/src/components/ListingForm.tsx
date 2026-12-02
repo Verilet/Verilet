@@ -416,6 +416,11 @@ export default function ListingForm({
             aria-describedby={describedBy('location')}
           />
           {fieldError('location')}
+          <div className="field__hint">
+            <p>
+              Property records and zoning checks are currently only accurate for Santa Cruz County.
+            </p>
+          </div>
         </div>
 
         <div className="field">

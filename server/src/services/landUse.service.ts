@@ -41,16 +41,45 @@ export type LandUseResult =
 
 /** Known assessor land-use codes and their categories. */
 const LAND_USE_CODES: Record<string, LandUseCategory> = {
-  // Residential
+  // Residential (single family, condo, townhouse, multi-family, mobile home)
   '020': 'residential',
   '021': 'residential',
+  '023': 'residential',
+  '024': 'residential',
+  '025': 'residential',
+  '028': 'residential',
   '030': 'residential',
+  '031': 'residential',
+  '032': 'residential',
   '033': 'residential',
+  '034': 'residential',
+  '035': 'residential',
+  '040': 'residential',
   '041': 'residential',
+  '042': 'residential',
+  '043': 'residential',
+  '044': 'residential',
+  '045': 'residential',
+  '050': 'residential',
+  '051': 'residential',
+  '052': 'residential',
+  '060': 'residential',
+  '061': 'residential',
 
   // Commercial / non-residential
   '121': 'commercial',
   '171': 'commercial',
+  '200': 'commercial',
+  '201': 'commercial',
+  '202': 'commercial',
+  '210': 'commercial',
+  '220': 'commercial',
+  '230': 'commercial',
+  '240': 'commercial',
+  '250': 'commercial',
+  '300': 'commercial',
+  '310': 'commercial',
+  '400': 'commercial',
   '921': 'commercial',
 
   // Vacant / unbuilt
@@ -79,14 +108,14 @@ const SKIPPED_RESULT: LandUseResult = Object.freeze({
 function classifyDescription(description: string): LandUseCategory | null {
   const normalizedDescription = description.trim().toLowerCase();
   if (
-    /\b(single residence|single family|condo(?:minium)?|duplex|triplex|fourplex|multi[- ]?units?|residential|apartment)\b/.test(
+    /\b(single residence|single family|condo(?:minium)?|townhouse|townhome|duplex|triplex|fourplex|quadplex|multi[- ]?units?|residential|apartment|mobile home|manufactured home|accessory dwelling|adu)\b/.test(
       normalizedDescription,
     )
   ) {
     return 'residential';
   }
   if (
-    /\b(store|stores|office|offices|commercial|municipal|county building|industrial)\b/.test(
+    /\b(store|stores|office|offices|commercial|municipal|county building|industrial|restaurant|fast food|drive[- ]?in|drive[- ]?thru|cafe|bakery|retail|shopping|hotel|motel|bank|service station|gas station|warehouse|medical|clinic|hospital|parking)\b/.test(
       normalizedDescription,
     )
   ) {

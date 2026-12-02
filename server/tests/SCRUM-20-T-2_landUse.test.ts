@@ -6,7 +6,7 @@ describe('SCRUM-20-T-2 Land Use Service', () => {
   // Residential land-use codes return compliant status
   // without a violation flag.
   it('SCRUM-20-T-2 returns compliant for residential land use', () => {
-    const residentialCodes = ['020', '021', '030', '041'];
+    const residentialCodes = ['020', '021', '030', '033', '034', '041'];
     for (const useCode of residentialCodes) {
       const result = evaluateLandUse({
         useCode,
@@ -28,7 +28,7 @@ describe('SCRUM-20-T-2 Land Use Service', () => {
   // Commercial, office, and municipal land-use codes
   // return violation status with NON_RESIDENTIAL_LAND_USE.
   it('SCRUM-20-T-2 returns violation for commercial land use', () => {
-    const commercialCodes = ['121', '171', '921'];
+    const commercialCodes = ['121', '171', '201', '921'];
     for (const useCode of commercialCodes) {
       const result = evaluateLandUse({
         useCode,
@@ -66,6 +66,23 @@ describe('SCRUM-20-T-2 Land Use Service', () => {
         },
       });
     }
+  });
+
+  it('SCRUM-20-T-2 classifies Santa Cruz triplex and fast food restaurant descriptions', () => {
+    expect(evaluateLandUse({ useCode: '998', useDescription: '033-TRIPLEX' })).toMatchObject({
+      success: true,
+      data: { status: 'compliant', category: 'residential' },
+    });
+    expect(evaluateLandUse({ useCode: '998', useDescription: 'Townhouse Unit' })).toMatchObject({
+      success: true,
+      data: { status: 'compliant', category: 'residential' },
+    });
+    expect(
+      evaluateLandUse({ useCode: '998', useDescription: '201-FAST FOOD RESTAURANT' }),
+    ).toMatchObject({
+      success: true,
+      data: { status: 'violation', flag: 'NON_RESIDENTIAL_LAND_USE', category: 'commercial' },
+    });
   });
 
   // Requirement 1:

@@ -49,6 +49,16 @@ function parseMoney(value: string): number {
   return Number(value.replace(/[$,\s]/g, ''));
 }
 
+function isValidLocation(value: string): boolean {
+  if (/^\d{5}(?:-\d{4})?$/.test(value)) {
+    return true;
+  }
+  if (/^\d/.test(value)) {
+    return /^\d+[a-z]?\s+[a-z0-9]*(?:[a-z]{2,}|st|rd|dr|ln|ct|pl|way|ave|blvd)\b/i.test(value);
+  }
+  return /[a-z]{3,}/i.test(value);
+}
+
 function isPhoneNumber(value: string): boolean {
   const digits = value.replace(/\D/g, '').length;
   return PHONE_PATTERN.test(value) && digits >= 7 && digits <= 15;
@@ -82,7 +92,11 @@ export const listingFormSchema = z.object({
     .transform(parseMoney)
     .refine((value) => value > 0, 'Rent must be more than $0.'),
   bedrooms: z.enum(BEDROOM_VALUES, { error: 'Select the number of bedrooms.' }),
-  location: z.string().trim().min(2, 'Enter a city or address.'),
+  location: z
+    .string()
+    .trim()
+    .min(2, 'Enter a city or address.')
+    .refine(isValidLocation, 'Enter a full street address (like 530 High St) or a city name.'),
   landlord: z.string().trim().max(120, 'Keep the name under 120 characters.'),
   payment: z
     .union([z.literal(''), z.enum(PAYMENT_VALUES)], {

@@ -27,6 +27,7 @@ export const REGIONS = ['santa_cruz', 'san_jose'] as const;
 export type Region = (typeof REGIONS)[number];
 
 export const BASE_LINE = 0.5;
+export const WARNING_LINE = 0.75;
 
 interface RegionData {
   /** Region name used in explanations. */
@@ -86,10 +87,10 @@ export type PriceCheckInput = z.infer<typeof PriceCheckInputSchema>;
 export const PriceCheckResultSchema = z.object({
   /** Which checker produced this result. */
   checker: z.literal('price'),
-  /** pass, violation, or not_evaluated when no baseline was found. */
-  status: z.enum(['pass', 'violation', 'not_evaluated']),
-  /** Severity of a violation */
-  severity: z.literal('critical').nullable(),
+  /** pass, warning (50%–75%), violation (< 50%), or not_evaluated when no baseline was found. */
+  status: z.enum(['pass', 'warning', 'violation', 'not_evaluated']),
+  /** Severity of a warning or violation */
+  severity: z.enum(['warning', 'critical']).nullable(),
   /** Listing's monthly rent */
   rent: z.number(),
   /** Average monthly rent */
@@ -252,6 +253,20 @@ export function evaluatePrice(
       region: match.region,
       percentOfBaseline,
       explanation: `${comparison} Rents here rarely fall below half the local average, so this price is suspicious.`,
+    };
+  }
+
+  if (percentOfBaseline <= WARNING_LINE * 100) {
+    return {
+      checker: 'price',
+      status: 'warning',
+      severity: 'warning',
+      rent: input.rent,
+      baseline: match.rent,
+      baselineSource: match.source,
+      region: match.region,
+      percentOfBaseline,
+      explanation: `${comparison} Rents this far below the local average can be a sign of a bait listing, so double-check the details.`,
     };
   }
 

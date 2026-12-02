@@ -57,6 +57,19 @@ describe('validateListingForm', () => {
     }
   });
 
+  it('rejects incomplete street addresses like "130 m" or bare numbers', () => {
+    for (const badLocation of ['130 m', '130', 'm']) {
+      const result = validateListingForm({
+        ...valid,
+        location: badLocation,
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.errors.location).toBeTruthy();
+      }
+    }
+  });
+
   it.each(['ftp://example.com', 'example.com', 'javascript:alert(1)', 'not a url'])(
     'rejects the link %s',
     (link) => {

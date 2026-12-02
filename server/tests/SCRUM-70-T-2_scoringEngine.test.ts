@@ -666,9 +666,9 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
     });
 
     it('applies POINTS_DUPLICATE_MISMATCH (+35) when listingSearch returns a mismatch flag or violation status', async () => {
-      const stubbed = await listingSearch();
-      expect(stubbed.status).toBe('compliant');
-      expect(stubbed.flag).toBeNull();
+      const unconfigured = await listingSearch();
+      expect(unconfigured.status).toBe('skipped');
+      expect(unconfigured.flag).toBeNull();
 
       const raw = createCompliantChecks({
         listingSearch: {

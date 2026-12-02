@@ -5,6 +5,7 @@ import {
   type PaymentValue,
   type WorkerFailureFallback,
 } from '../schemas/evaluate.schema.js';
+import { ok } from '../schemas/serviceResult.js';
 import { checkPrice, type SpaceType } from './checkers/averagePrice.service.js';
 import { evaluateSecurityDeposit } from './securityDeposit.service.js';
 import { evaluateApplicationFee } from './applicationFee.service.js';
@@ -202,11 +203,12 @@ export async function orchestrateEvaluation(
   );
 
   const untraceablePaymentPromise = withTimeout(
-    () => [
-      ...detectUntraceablePayment(input.description),
-      ...detectAdvanceFee(input.description),
-      ...detectHighRiskSelections(mapPaymentToSelections(input.payment)),
-    ],
+    () =>
+      ok([
+        ...detectUntraceablePayment(input.description),
+        ...detectAdvanceFee(input.description),
+        ...detectHighRiskSelections(mapPaymentToSelections(input.payment)),
+      ]),
     timeoutMs,
   );
 

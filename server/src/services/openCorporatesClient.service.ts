@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fail, ok, type ServiceResult } from '../schemas/serviceResult.js';
 
 export const OpenCorporatesQuerySchema = z.string().trim().min(1);
 export type openCorpQuery = z.infer<typeof OpenCorporatesQuerySchema>;
@@ -20,11 +21,11 @@ export type openCorpErrorTypes =
   | 'NETWORK_ERROR'
   | 'INVALID_RESPONSE';
 
-export interface openCorpResult {
-  success: boolean;
-  data: OpenCorporatesCompany | null;
-  error?: openCorpErrorTypes;
-}
+/**
+ * Result of a California company lookup: the first matching company (or null when none matched),
+ * or a failure carrying one of the specific error codes above.
+ */
+export type openCorpResult = ServiceResult<OpenCorporatesCompany | null, openCorpErrorTypes>;
 
 export interface companyOptionsFetched {
   apiKey?: string;
@@ -61,7 +62,7 @@ export async function fetchCaliforniaCompany(
   // Validate so that non-strong or blank inpurs nver reach the cache or the network
   const validation = OpenCorporatesQuerySchema.safeParse(query);
   if (!validation.success) {
-    return { success: true, data: null };
+    return ok(null);
   }
 
   const validatedAndTrimmedQuery = validation.data;
@@ -69,13 +70,13 @@ export async function fetchCaliforniaCompany(
   // Lookup the cache with the nomalized key. If found, return the cached result.
   const key = validatedAndTrimmedQuery.toLowerCase();
   if (theLookupCache.has(key)) {
-    return { success: true, data: theLookupCache.get(key) ?? null };
+    return ok(theLookupCache.get(key) ?? null);
   }
 
   // Determine which API key to use; bails is there is no key available.
   const currAPIkey = (options?.apiKey || process.env.OPENCORPORATES_API_KEY || '').trim();
   if (!currAPIkey) {
-    return { success: true, data: null, error: 'API_KEY_MISSING' };
+    return fail('API_KEY_MISSING');
   }
 
   // Construct the URL from the validated and trimmed query
@@ -88,39 +89,39 @@ export async function fetchCaliforniaCompany(
       signal: AbortSignal.timeout(defaultRequestTimeoutMS),
     });
     if (apiResponse.status === 429) {
-      return { success: false, data: null, error: 'RATE_LIMITED' };
+      return fail('RATE_LIMITED');
     }
 
     if (apiResponse.status === 401 || apiResponse.status === 403) {
-      return { success: false, data: null, error: 'UNAUTHORIZED' };
+      return fail('UNAUTHORIZED');
     }
 
     if (apiResponse.status === 404) {
-      return { success: false, data: null, error: 'NOT_FOUND' };
+      return fail('NOT_FOUND');
     }
 
     if (!apiResponse.ok) {
       // indication of 5xx error or other unexpected non-2xx error
-      return { success: false, data: null, error: 'UPSTREAM_ERROR' };
+      return fail('UPSTREAM_ERROR');
     }
 
     const parsedJSON: unknown = await apiResponse.json();
     const validatedResponse = ocResponseSchema.safeParse(parsedJSON);
     if (!validatedResponse.success) {
-      return { success: false, data: null, error: 'INVALID_RESPONSE' };
+      return fail('INVALID_RESPONSE');
     }
 
     const pulledCompanyRecord = validatedResponse.data?.results?.companies?.[0]?.company ?? null;
 
     theLookupCache.set(key, pulledCompanyRecord);
-    return { success: true, data: pulledCompanyRecord };
+    return ok(pulledCompanyRecord);
   } catch (error) {
     if (
       error instanceof DOMException &&
       (error.name === 'AbortError' || error.name === 'TimeoutError')
     ) {
-      return { success: false, data: null, error: 'TIMEOUT' };
+      return fail('TIMEOUT');
     }
-    return { success: false, data: null, error: 'NETWORK_ERROR' };
+    return fail('NETWORK_ERROR');
   }
 }

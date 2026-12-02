@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ServiceResult } from '../schemas/serviceResult.js';
 import { AreaCodeModel } from '../models/areaCode.model.js';
 
 /** Schema for an optional phone number. */
@@ -24,9 +25,7 @@ export interface PhoneFlagData {
 }
 
 /** Result envelope for phone classification. */
-export type PhoneFlagResult =
-  | { readonly success: true; readonly data: PhoneFlagData }
-  | { readonly success: false; readonly error: string };
+export type PhoneFlagResult = ServiceResult<PhoneFlagData>;
 
 /** Toll-free prefixes that do not represent a local geographic area. */
 const TOLL_FREE_PREFIXES = new Set(['800', '888', '877', '866', '855', '844', '833']);

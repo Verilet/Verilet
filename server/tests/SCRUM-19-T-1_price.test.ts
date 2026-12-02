@@ -1,10 +1,23 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { SanJoseRentModel, SantaCruzRentModel } from '../src/models/rentBaseline.model.js';
 import {
+  BASELINE_LOOKUP_FAILED,
+  INVALID_PRICE_INPUT,
   checkPrice,
   evaluatePrice,
   findBaseline,
 } from '../src/services/checkers/averagePrice.service.js';
+import { dataOf } from './helpers/serviceResult.js';
+
+/**
+ * Runs checkPrice and returns its data, failing the test if it returned a failure envelope.
+ *
+ * @param input Price check input.
+ * @returns The successful price check data.
+ */
+async function checkPriceData(input: unknown) {
+  return dataOf(await checkPrice(input));
+}
 
 describe('SCRUM-19-T-1 Price outlier checker', () => {
   afterEach(() => {
@@ -12,7 +25,7 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 1
-  it('SCRUM-19-T-1 flags a shared room under 50% of its baseline', () => {
+  it('[Criterion 1] flags a shared room under 50% of its baseline', () => {
     const result = evaluatePrice(
       { rent: 400, spaceType: 'shared_room', zip: '95060' },
       { rent: 1000, source: 'zip', region: 'santa_cruz' },
@@ -24,7 +37,7 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 2
-  it('SCRUM-19-T-1 flags a single room under 50% of its baseline', () => {
+  it('[Criterion 2] flags a single room under 50% of its baseline', () => {
     const result = evaluatePrice(
       { rent: 900, spaceType: 'single_room' },
       { rent: 1996, source: 'county', region: 'santa_cruz' },
@@ -35,7 +48,7 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 3
-  it('SCRUM-19-T-1 flags a 1BR under 50% of its baseline', () => {
+  it('[Criterion 3] flags a 1BR under 50% of its baseline', () => {
     const result = evaluatePrice(
       { rent: 900, spaceType: '1br', zip: '95060' },
       { rent: 2400, source: 'zip', region: 'santa_cruz' },
@@ -45,7 +58,7 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 4
-  it('SCRUM-19-T-1 passes a 2BR at a normal price', () => {
+  it('[Criterion 4] passes a 2BR at a normal price', () => {
     const result = evaluatePrice(
       { rent: 4000, spaceType: '2br', zip: '95001' },
       { rent: 4210, source: 'zip', region: 'santa_cruz' },
@@ -55,7 +68,7 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 5
-  it('SCRUM-19-T-1 passes rent at exactly 50% of the baseline', () => {
+  it('[Criterion 5] passes rent at exactly 50% of the baseline', () => {
     const result = evaluatePrice(
       { rent: 1200, spaceType: '1br', zip: '95060' },
       { rent: 2400, source: 'zip', region: 'santa_cruz' },
@@ -64,7 +77,7 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 6
-  it('SCRUM-19-T-1 falls back to the county-wide average when no ZIP baseline exists', async () => {
+  it('[Criterion 6] falls back to the county-wide average when no ZIP baseline exists', async () => {
     const find = vi
       .spyOn(SantaCruzRentModel, 'find')
       .mockResolvedValueOnce([] as never)
@@ -79,12 +92,12 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 7
-  it('SCRUM-19-T-1 returns not_evaluated when no baseline exists', async () => {
+  it('[Criterion 7] returns not_evaluated when no baseline exists', async () => {
     vi.spyOn(SantaCruzRentModel, 'exists').mockResolvedValue(null as never);
     vi.spyOn(SanJoseRentModel, 'exists').mockResolvedValue(null as never);
     const santaCruzFind = vi.spyOn(SantaCruzRentModel, 'find');
 
-    const result = await checkPrice({ rent: 900, spaceType: '2br', zip: '90210' });
+    const result = await checkPriceData({ rent: 900, spaceType: '2br', zip: '90210' });
 
     expect(result.status).toBe('not_evaluated');
     expect(result.baseline).toBeNull();
@@ -92,18 +105,36 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 8
-  it('SCRUM-19-T-1 rejects invalid input', async () => {
-    await expect(checkPrice({ rent: -5, spaceType: 'castle' })).rejects.toThrow();
+  it('[Criterion 8] rejects invalid input', async () => {
+    const santaCruzExists = vi.spyOn(SantaCruzRentModel, 'exists');
+
+    const result = await checkPrice({ rent: -5, spaceType: 'castle' });
+
+    expect(result).toMatchObject({ success: false, error: INVALID_PRICE_INPUT });
+    expect(santaCruzExists).not.toHaveBeenCalled();
+  });
+
+  // Criterion 12
+  it('[Criterion 12] returns a failure envelope instead of throwing when the baseline lookup fails', async () => {
+    vi.spyOn(SantaCruzRentModel, 'exists').mockRejectedValue(new Error('connection lost'));
+
+    const result = await checkPrice({ rent: 900, spaceType: '2br', zip: '95060' });
+
+    expect(result).toEqual({
+      success: false,
+      error: BASELINE_LOOKUP_FAILED,
+      details: 'connection lost',
+    });
   });
 
   // Criterion 9
-  it('SCRUM-19-T-1 uses San Jose data for a San Jose ZIP', async () => {
+  it('[Criterion 9] uses San Jose data for a San Jose ZIP', async () => {
     vi.spyOn(SantaCruzRentModel, 'exists').mockResolvedValue(null as never);
     vi.spyOn(SanJoseRentModel, 'exists').mockResolvedValue({ _id: 'x' } as never);
     const santaCruzFind = vi.spyOn(SantaCruzRentModel, 'find');
     vi.spyOn(SanJoseRentModel, 'find').mockResolvedValueOnce([{ price: 3000 }] as never);
 
-    const result = await checkPrice({ rent: 1200, spaceType: '2br', zip: '95014' });
+    const result = await checkPriceData({ rent: 1200, spaceType: '2br', zip: '95014' });
 
     expect(result.status).toBe('violation');
     expect(result.region).toBe('san_jose');
@@ -112,12 +143,12 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 10
-  it('SCRUM-19-T-1 uses the given region when there is no ZIP', async () => {
+  it('[Criterion 10] uses the given region when there is no ZIP', async () => {
     const sanJoseFind = vi
       .spyOn(SanJoseRentModel, 'find')
       .mockResolvedValueOnce([{ price: 2718 }] as never);
 
-    const result = await checkPrice({ rent: 1000, spaceType: '1br', region: 'san_jose' });
+    const result = await checkPriceData({ rent: 1000, spaceType: '1br', region: 'san_jose' });
 
     expect(result.status).toBe('violation');
     expect(result.explanation).toContain('San Jose-Sunnyvale-Santa Clara area');
@@ -128,7 +159,7 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 11
-  it('SCRUM-19-T-1 looks up studio, 3BR and 4BR listings by their own room type', async () => {
+  it('[Criterion 11] looks up studio, 3BR and 4BR listings by their own room type', async () => {
     const find = vi.spyOn(SantaCruzRentModel, 'find').mockResolvedValue([{ price: 3000 }] as never);
 
     await findBaseline('santa_cruz', 'studio');

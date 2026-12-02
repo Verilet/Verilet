@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { z, ZodError } from 'zod';
+import { z } from 'zod';
+import { dataOf } from './helpers/serviceResult.js';
 import {
   checkListingCopies,
   compareListingCopies,
+  INVALID_LISTING_COMPARISON_INPUT,
   SCRAPE_TIMEOUT_MS,
   scrapeListingCopy,
   type ListingComparisonInput,
@@ -294,7 +296,7 @@ describe('SCRUM-64-T-2: listing copy comparison', () => {
 
     const pending = checkListingCopies(LISTING, search);
     await vi.advanceTimersByTimeAsync(SCRAPE_TIMEOUT_MS);
-    const result = await pending;
+    const result = dataOf(await pending);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     for (const [input, init] of fetchMock.mock.calls) {
@@ -348,7 +350,7 @@ describe('SCRUM-64-T-2: listing copy comparison', () => {
     const fetchMock = mockScrapes({});
     const reference = [copy()];
 
-    const result = await checkListingCopies(LISTING, searchFor(reference));
+    const result = dataOf(await checkListingCopies(LISTING, searchFor(reference)));
 
     expect(result).toMatchObject({ status: 'skipped', flag: null });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -362,11 +364,11 @@ describe('SCRUM-64-T-2: listing copy comparison', () => {
   ])('[Criterion 9] rejects %s before any network call', async (_label, listing) => {
     const fetchMock = mockScrapes({});
 
-    await expect(
-      // The cast is intentional: these inputs are invalid on purpose, so TypeScript would
-      // reject them without it, and the test checks that Zod rejects them at runtime.
-      checkListingCopies(listing as ListingComparisonInput, searchFor([copy()])),
-    ).rejects.toBeInstanceOf(ZodError);
+    // The cast is intentional: these inputs are invalid on purpose, so TypeScript would
+    // reject them without it, and the test checks that Zod rejects them at runtime.
+    const result = await checkListingCopies(listing as ListingComparisonInput, searchFor([copy()]));
+
+    expect(result).toMatchObject({ success: false, error: INVALID_LISTING_COMPARISON_INPUT });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ServiceResult } from '../schemas/serviceResult.js';
 
 /** Schema for a valid input. */
 export const GisQueryInputSchema = z.object({
@@ -70,15 +71,7 @@ interface GisApiResponse {
 }
 
 /** JSON envelope returned by the GIS query service. */
-export type GisQueryResult =
-  | {
-      readonly success: true;
-      readonly data: GisQueryData;
-    }
-  | {
-      readonly success: false;
-      readonly error: string;
-    };
+export type GisQueryResult = ServiceResult<GisQueryData>;
 
 /**
  * Removes apartment, suite, unit, and/or similar designators so

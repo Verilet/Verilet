@@ -32,27 +32,29 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
         - Normalizes query (trimmed, lowercased) and checks an in-memory cache Map. Returns cached entry if present.
 
-        - Resolves API key from options?.apiKey or process.env.OPENCORPORATES_API_KEY. If unconfigured, returns { success: true, data: null, error: 'API_KEY_MISSING' } without making network calls.
+        - Resolves API key from options?.apiKey or process.env.OPENCORPORATES_API_KEY. If unconfigured, returns { success: false, error: 'API_KEY_MISSING' } without making network calls.
 
         - Constructs URL: https://api.opencorporates.com/v0.4/companies/search?q=${encodeURIComponent(query)}&jurisdiction_code=us_ca&api_token=${apiKey}
 
         - Dispatches fetch with AbortSignal.timeout(5000).
 
-        - On HTTP 200: validates the parsed JSON body with ocResponseSchema.safeParse(). If validation fails, returns { success: false, data: null, error: 'INVALID_RESPONSE' } without caching. Otherwise extracts data?.results?.companies?.[0]?.company ?? null, caches it, and returns { success: true, data: company }.
+        - On HTTP 200: validates the parsed JSON body with ocResponseSchema.safeParse(). If validation fails, returns { success: false, error: 'INVALID_RESPONSE' } without caching. Otherwise extracts data?.results?.companies?.[0]?.company ?? null, caches it, and returns { success: true, data: company }.
 
-        - On HTTP 429: returns { success: false, data: null, error: 'RATE_LIMITED' }.
+        - On HTTP 429: returns { success: false, error: 'RATE_LIMITED' }.
 
-        - On HTTP 401 or 403: returns { success: false, data: null, error: 'UNAUTHORIZED'}.
+        - On HTTP 401 or 403: returns { success: false, error: 'UNAUTHORIZED'}.
 
-        - On HTTP 404: returns {success: false, data: null, error: 'NOT_FOUND'}.
+        - On HTTP 404: returns { success: false, error: 'NOT_FOUND'}.
 
-        - On any other non-2xx response ( Example: 500, 503  ): returns { success: false, data: null, error: 'UPSTREAM_ERROR' }.
+        - On any other non-2xx response ( Example: 500, 503  ): returns { success: false, error: 'UPSTREAM_ERROR' }.
 
-        - On a timeout ( Example: AbortError or TimeoutError ): returns { success: false, data: null, error: 'TIMEOUT' }.
+        - On a timeout ( Example: AbortError or TimeoutError ): returns { success: false, error: 'TIMEOUT' }.
 
-        - On any other thrown error ( Example: a network failure ): returns { success: false, data: null, error: 'NETWORK_ERROR' }.
+        - On any other thrown error ( Example: a network failure ): returns { success: false, error: 'NETWORK_ERROR' }.
 
         - Error results are never cached and never thrown.
+
+        - Returns the shared worker envelope `ServiceResult<OpenCorporatesCompany | null, openCorpErrorTypes>` from `server/src/schemas/serviceResult.ts`: `{ success: true, data }` or `{ success: false, error, details? }`. Failures carry no `data` field.
 
         - Exports clearCompanyCache() to reset cache between test runs.
 
@@ -76,13 +78,13 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
 4. Duplicate calls for the same normalized name return the cached result and only trigger fetch once.
 
-5. Missing OPENCORPORATES_API_KEY returns { success: true, data: null, error: 'API_KEY_MISSING' } without dispatching an HTTP request.
+5. Missing OPENCORPORATES_API_KEY returns { success: false, error: 'API_KEY_MISSING' } without dispatching an HTTP request.
 
 6. Requests are sent to the OpenCorporates search endpoint with jurisdiction_code=us_ca, the API token, the URL-encoded query, and a 5000ms timeout signal.
 
-7. HTTP 429 rate limit responses return { success: false, data: null, error: 'RATE_LIMITED' }.
+7. HTTP 429 rate limit responses return { success: false, error: 'RATE_LIMITED' }.
 
-8. Timeouts and other failures abort cleanly, never throw, and are not cached. Each returns { success: false, data: null, error } where error is one of: 'TIMEOUT' (requests longer than 5000ms), 'UNAUTHORIZED' (401/403), 'NOT_FOUND' (404), 'UPSTREAM_ERROR' (other non-2xx, such as 500 or 503), 'INVALID_RESPONSE' (200 with a malformed body), or 'NETWORK_ERROR' (any other failure).
+8. Timeouts and other failures abort cleanly, never throw, and are not cached. Each returns { success: false, error } where error is one of: 'TIMEOUT' (requests longer than 5000ms), 'UNAUTHORIZED' (401/403), 'NOT_FOUND' (404), 'UPSTREAM_ERROR' (other non-2xx, such as 500 or 503), 'INVALID_RESPONSE' (200 with a malformed body), or 'NETWORK_ERROR' (any other failure).
 
 ## Tests
 
@@ -94,10 +96,10 @@ Serves SCRUM-17 (verify corporate rental agencies against California registry re
 
 - Criterion 4: SCRUM-17-T-1 returns the cached result on duplicate normalized queries. It evaluates "Bay Area Student Housing Group", then " bay area STUDENT housing group ", and asserts identical results with fetch called once. It asserts a different name triggers a second fetch, and that a cached empty result (data: null) is also served from cache. It asserts that calling clearCompanyCache() and repeating the same lookup triggers fetch again, for 2 calls total.
 
-- Criterion 5: SCRUM-17-T-1 returns { success: true, data: null, error: 'API_KEY_MISSING' } without calling fetch when no key is configured. It evaluates with process.env.OPENCORPORATES_API_KEY unset and no options.apiKey, and with an empty-string env key, and asserts fetch was called 0 times each. It evaluates with both options.apiKey and the env var set, and asserts the request URL contains the options key. It evaluates with only the env var set, and asserts the URL contains the env key.
+- Criterion 5: SCRUM-17-T-1 returns { success: false, error: 'API_KEY_MISSING' } without calling fetch when no key is configured. It evaluates with process.env.OPENCORPORATES_API_KEY unset and no options.apiKey, and with an empty-string env key, and asserts fetch was called 0 times each. It evaluates with both options.apiKey and the env var set, and asserts the request URL contains the options key. It evaluates with only the env var set, and asserts the URL contains the env key.
 
 - Criterion 6: SCRUM-17-T-1 dispatches the request as specified. It asserts the URL starts with https://api.opencorporates.com/v0.4/companies/search, contains jurisdiction_code=us_ca and api_token=, and has the query URL-encoded (e.g., "Smith & Sons Realty" becomes Smith%20%26%20Sons%20Realty). It asserts the fetch init includes an AbortSignal, and that AbortSignal.timeout was called with 5000.
 
-- Criterion 7: SCRUM-17-T-1 returns { success: false, data: null, error: 'RATE_LIMITED' } when the mocked response is HTTP 429. It asserts the result is not cached: a follow-up call for the same name after a mocked 200 triggers a second fetch and returns the company.
+- Criterion 7: SCRUM-17-T-1 returns { success: false, error: 'RATE_LIMITED' } when the mocked response is HTTP 429. It asserts the result is not cached: a follow-up call for the same name after a mocked 200 triggers a second fetch and returns the company.
 
-- Criterion 8: SCRUM-17-T-1 returns { success: false, data: null, error } for timeouts and other failures, never throws, and never caches the failure. It evaluates a mocked fetch rejecting with a TimeoutError (and with an AbortError) and asserts 'TIMEOUT'; a mocked HTTP 401 and HTTP 403 and asserts 'UNAUTHORIZED'; a mocked HTTP 404 and asserts 'NOT_FOUND'; a mocked HTTP 500 and HTTP 503 and asserts 'UPSTREAM_ERROR'; a mocked HTTP 200 with a malformed body and asserts 'INVALID_RESPONSE'; and a mocked fetch rejecting with a generic Error and asserts 'NETWORK_ERROR'. For each case it asserts a follow-up call after a mocked 200 triggers a second fetch, proving nothing was cached.
+- Criterion 8: SCRUM-17-T-1 returns { success: false, error } for timeouts and other failures, never throws, and never caches the failure. It evaluates a mocked fetch rejecting with a TimeoutError (and with an AbortError) and asserts 'TIMEOUT'; a mocked HTTP 401 and HTTP 403 and asserts 'UNAUTHORIZED'; a mocked HTTP 404 and asserts 'NOT_FOUND'; a mocked HTTP 500 and HTTP 503 and asserts 'UPSTREAM_ERROR'; a mocked HTTP 200 with a malformed body and asserts 'INVALID_RESPONSE'; and a mocked fetch rejecting with a generic Error and asserts 'NETWORK_ERROR'. For each case it asserts a follow-up call after a mocked 200 triggers a second fetch, proving nothing was cached.

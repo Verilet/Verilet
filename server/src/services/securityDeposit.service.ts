@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ServiceResult } from '../schemas/serviceResult.js';
 
 /** Legal citations under California Civil Code § 1950.5 (AB 12). */
 const CITATION_STANDARD = 'Cal. Civ. Code § 1950.5(c)';
@@ -34,21 +35,7 @@ export interface SecurityDepositData {
 }
 
 /** JSON envelope returned by the security deposit evaluation service. */
-export type SecurityDepositResult =
-  | {
-      /** Whether the evaluation completed without fatal input errors. */
-      readonly success: true;
-      /** Statutory findings and flags. */
-      readonly data: SecurityDepositData;
-    }
-  | {
-      /** Indicates evaluation could not be performed due to invalid input. */
-      readonly success: false;
-      /** Error message describing validation failure. */
-      readonly error: string;
-      /** Optional detail message describing specific validation issue. */
-      readonly details?: string;
-    };
+export type SecurityDepositResult = ServiceResult<SecurityDepositData>;
 
 /** Evaluation envelope returned when rent or deposit is unpopulated or zero. */
 const SKIPPED_RESULT: SecurityDepositResult = Object.freeze({

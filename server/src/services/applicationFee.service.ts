@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ServiceResult } from '../schemas/serviceResult.js';
 
 /** Legal citations under California Civil Code § 1950.6. */
 const CITATION_STANDARD = 'Cal. Civ. Code § 1950.6';
@@ -44,21 +45,7 @@ export interface ApplicationFeeData {
 }
 
 /** JSON envelope returned by the application fee evaluation service. */
-export type ApplicationFeeResult =
-  | {
-      /** Whether the evaluation completed without fatal input errors. */
-      readonly success: true;
-      /** Application fee findings and flags. */
-      readonly data: ApplicationFeeData;
-    }
-  | {
-      /** Indicates evaluation could not be performed due to invalid input. */
-      readonly success: false;
-      /** Error message describing validation failure. */
-      readonly error: string;
-      /** Optional detail message describing validation issue. */
-      readonly details?: string;
-    };
+export type ApplicationFeeResult = ServiceResult<ApplicationFeeData>;
 
 /** Evaluation envelope returned when application fee is unpopulated or omitted. */
 const SKIPPED_RESULT: ApplicationFeeResult = Object.freeze({

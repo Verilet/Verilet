@@ -5,6 +5,7 @@ import {
   SantaCruzRentModel,
   type RentBaseline,
 } from '../../models/rentBaseline.model.js';
+import { fail, invalidInput, ok, type ServiceResult } from '../../schemas/serviceResult.js';
 
 /** Rental space types the price checker can compare. */
 export const SPACE_TYPES = [
@@ -268,15 +269,32 @@ export function evaluatePrice(
   };
 }
 
+/** Error returned when the price check input fails validation. */
+export const INVALID_PRICE_INPUT = 'Invalid price check input';
+
+/** Error returned when the rent baseline database lookup fails. */
+export const BASELINE_LOOKUP_FAILED = 'Rent baseline lookup failed';
+
 /**
  * Runs the full price check: validates input, resolves region, retrieves baseline, and evaluates.
+ * Never throws for invalid input or a failed database lookup; both return a failure envelope.
  *
  * @param rawInput Untrusted input payload to parse and validate.
- * @return Final price check evaluation result.
+ * @return Price check result envelope.
  */
-export async function checkPrice(rawInput: unknown): Promise<PriceCheckResult> {
-  const input = PriceCheckInputSchema.parse(rawInput);
-  const region = await resolveRegion(input.zip, input.region);
-  const match = region ? await findBaseline(region, input.spaceType, input.zip) : null;
-  return evaluatePrice(input, match);
+export async function checkPrice(rawInput: unknown): Promise<ServiceResult<PriceCheckResult>> {
+  const parsed = PriceCheckInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return invalidInput(INVALID_PRICE_INPUT, parsed.error);
+  }
+  const input = parsed.data;
+
+  let match: BaselineMatch | null;
+  try {
+    const region = await resolveRegion(input.zip, input.region);
+    match = region ? await findBaseline(region, input.spaceType, input.zip) : null;
+  } catch (error: unknown) {
+    return fail(BASELINE_LOOKUP_FAILED, error instanceof Error ? error.message : undefined);
+  }
+  return ok(evaluatePrice(input, match));
 }

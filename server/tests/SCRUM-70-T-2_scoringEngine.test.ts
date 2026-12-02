@@ -19,7 +19,9 @@ import {
   INSUFFICIENT_DATA_SUMMARY,
 } from '../src/services/scoringEngine.service.js';
 import { listingSearch } from '../src/services/listingSearch.service.js';
+import type { PriceCheckResult } from '../src/services/checkers/averagePrice.service.js';
 import type { RawChecks, WorkerFailureFallback } from '../src/schemas/evaluate.schema.js';
+import { ok } from '../src/schemas/serviceResult.js';
 
 describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
   const workerFallback: WorkerFailureFallback = Object.freeze({
@@ -31,10 +33,8 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
   /**
    * Creates a compliant price check fixture with optional overrides.
    */
-  function createPassPrice(
-    overrides: Partial<Extract<RawChecks['price'], { checker: 'price' }>> = {},
-  ): RawChecks['price'] {
-    return {
+  function createPassPrice(overrides: Partial<PriceCheckResult> = {}): RawChecks['price'] {
+    return ok({
       checker: 'price',
       status: 'pass',
       severity: null,
@@ -45,15 +45,13 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
       percentOfBaseline: 93.3,
       explanation: 'Rent is within regional baseline range.',
       ...overrides,
-    };
+    });
   }
 
   /**
    * Creates a critical price violation fixture with optional overrides.
    */
-  function createPriceViolation(
-    overrides: Partial<Extract<RawChecks['price'], { checker: 'price' }>> = {},
-  ): RawChecks['price'] {
+  function createPriceViolation(overrides: Partial<PriceCheckResult> = {}): RawChecks['price'] {
     return createPassPrice({
       status: 'violation',
       severity: 'critical',
@@ -143,11 +141,11 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
    * Creates a suspended rental agency warning fixture.
    */
   function createSuspendedAgency(): RawChecks['agencyStanding'] {
-    return {
+    return ok({
       status: 'warning',
       flag: 'SUSPENDED_ENTITY',
       message: 'Management agency suspended by state board',
-    };
+    });
   }
 
   /**
@@ -174,7 +172,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
           statutoryCitation: 'Cal. Civ. Code § 1950.6',
         },
       },
-      untraceablePayment: [],
+      untraceablePayment: ok([]),
       gisQuery: {
         success: true,
         data: {
@@ -209,15 +207,15 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
           areaCode: '831',
         },
       },
-      agencyStanding: {
+      agencyStanding: ok({
         status: 'compliant',
         flag: null,
         message: 'Entity verified in active business registry.',
-      },
-      listingSearch: {
+      }),
+      listingSearch: ok({
         matches: [],
         failedSources: [],
-      },
+      }),
       ...overrides,
     };
   }
@@ -288,15 +286,15 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
           areaCode: null,
         },
       },
-      agencyStanding: {
+      agencyStanding: ok({
         status: 'skipped',
         flag: null,
         message: 'Landlord not specified; check skipped.',
-      },
-      listingSearch: {
+      }),
+      listingSearch: ok({
         matches: [],
         failedSources: ['address', 'photo'],
-      },
+      }),
       ...overrides,
     };
   }
@@ -304,7 +302,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
   it('[Criterion 1] accumulates critical violations and caps score at 100 with rating HIGH', () => {
     const raw = createCompliantChecks({
       // 1. Untraceable payment (+40) and advance fee demand (+35) = 75 points
-      untraceablePayment: [
+      untraceablePayment: ok([
         {
           code: 'UNTRACEABLE_PAYMENT',
           severity: 'critical',
@@ -319,7 +317,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
           explanation: 'P2P deposit requested before viewing.',
           evidence: 'Venmo deposit',
         },
-      ],
+      ]),
       // 2. Severe rent outlier < 50% baseline (+35 points) -> Total: 110 points
       price: createPriceViolation(),
     });
@@ -419,10 +417,10 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
           areaCode: null,
         },
       },
-      listingSearch: {
+      listingSearch: ok({
         matches: [],
         failedSources: ['address', 'photo'],
-      },
+      }),
     });
 
     const result = calculateListingScore(raw);
@@ -641,7 +639,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('treats raw duplicate matches without a mismatch flag or status as OK with 0 points', () => {
       const raw = createCompliantChecks({
-        listingSearch: {
+        listingSearch: ok({
           matches: [
             {
               url: 'https://zillow.com/homedetails/123-ocean-st/999_zpid/',
@@ -652,7 +650,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             },
           ],
           failedSources: [],
-        },
+        }),
       });
 
       const result = calculateListingScore(raw);
@@ -667,11 +665,10 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('applies POINTS_DUPLICATE_MISMATCH (+35) when listingSearch returns a mismatch flag or violation status', async () => {
       const stubbed = await listingSearch();
-      expect(stubbed.status).toBe('compliant');
-      expect(stubbed.flag).toBeNull();
+      expect(stubbed).toMatchObject({ success: true, data: { status: 'compliant', flag: null } });
 
       const raw = createCompliantChecks({
-        listingSearch: {
+        listingSearch: ok({
           status: 'violation',
           flag: 'DUPLICATE_LISTING_MISMATCH',
           message: 'Cross-platform duplicate differs in rent or contact info.',
@@ -685,7 +682,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             },
           ],
           failedSources: [],
-        },
+        }),
       });
 
       const result = calculateListingScore(raw);
@@ -719,11 +716,11 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('applies POINTS_UNREGISTERED_ENTITY (+10) when rental agency is unregistered', () => {
       const raw = createCompliantChecks({
-        agencyStanding: {
+        agencyStanding: ok({
           status: 'warning',
           flag: 'UNREGISTERED_ENTITY',
           message: 'Entity not found in official business registry.',
-        },
+        }),
       });
 
       const result = calculateListingScore(raw);
@@ -837,7 +834,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('provides a non-empty fallback detail when payment violation title is empty', () => {
       const raw = createCompliantChecks({
-        untraceablePayment: [
+        untraceablePayment: ok([
           {
             code: 'HIGH_RISK_PAYMENT_METHOD',
             severity: 'critical',
@@ -845,7 +842,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             explanation: 'Irreversible payment requested.',
             evidence: 'Crypto',
           },
-        ],
+        ]),
       });
 
       const result = calculateListingScore(raw);
@@ -858,7 +855,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('scores P2P HIGH_RISK_PAYMENT_METHOD selections (zelle/venmo) as POINTS_ADVANCE_FEE and deduplicates evidence', () => {
       const raw = createCompliantChecks({
-        untraceablePayment: [
+        untraceablePayment: ok([
           {
             code: 'HIGH_RISK_PAYMENT_METHOD',
             severity: 'critical',
@@ -873,7 +870,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             explanation: 'P2P payment requested.',
             evidence: 'venmo',
           },
-        ],
+        ]),
       });
 
       const result = calculateListingScore(raw);
@@ -887,7 +884,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('caps multiple UNTRACEABLE_PAYMENT findings at POINTS_UNTRACEABLE_PAYMENT and deduplicates titles/evidence', () => {
       const raw = createCompliantChecks({
-        untraceablePayment: [
+        untraceablePayment: ok([
           {
             code: 'UNTRACEABLE_PAYMENT',
             severity: 'critical',
@@ -909,7 +906,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             explanation: 'Irreversible.',
             evidence: 'wire_transfer',
           },
-        ],
+        ]),
       });
 
       const result = calculateListingScore(raw);
@@ -922,7 +919,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('normalizes unrecognized runtime payment violation codes to UNKNOWN with 0 points', () => {
       const raw = createMalformedChecks({
-        untraceablePayment: [
+        untraceablePayment: ok([
           {
             code: 'UNKNOWN_CODE',
             severity: 'critical',
@@ -930,7 +927,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             explanation: 'Unknown',
             evidence: 'unknown',
           },
-        ],
+        ]),
       });
 
       const result = calculateListingScore(raw);
@@ -942,10 +939,10 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('notes partial search failure in detail when one duplicate search source fails', () => {
       const raw = createCompliantChecks({
-        listingSearch: {
+        listingSearch: ok({
           matches: [],
           failedSources: ['photo'],
-        },
+        }),
       });
 
       const result = calculateListingScore(raw);
@@ -1008,11 +1005,11 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('falls back to non-empty detail when worker returns whitespace-only message', () => {
       const raw = createCompliantChecks({
-        agencyStanding: {
+        agencyStanding: ok({
           status: 'warning',
           flag: 'SUSPENDED_ENTITY',
           message: '   ',
-        },
+        }),
       });
 
       const result = calculateListingScore(raw);
@@ -1069,7 +1066,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('applies POINTS_ADVANCE_FEE (+35) when only ADVANCE_FEE_DEPOSIT is flagged', () => {
       const raw = createCompliantChecks({
-        untraceablePayment: [
+        untraceablePayment: ok([
           {
             code: 'ADVANCE_FEE_DEPOSIT',
             severity: 'critical',
@@ -1077,7 +1074,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             explanation: 'P2P payment requested prior to viewing.',
             evidence: 'Zelle holding fee',
           },
-        ],
+        ]),
       });
 
       const result = calculateListingScore(raw);
@@ -1090,10 +1087,10 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('deduplicates failedSources before treating duplicate search as unavailable', () => {
       const raw = createCompliantChecks({
-        listingSearch: {
+        listingSearch: ok({
           matches: [],
           failedSources: ['address', 'address'],
-        },
+        }),
       });
 
       const result = calculateListingScore(raw);
@@ -1208,11 +1205,11 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('normalizes unrecognized agencyStanding status to UNKNOWN with 0 points', () => {
       const raw = createMalformedChecks({
-        agencyStanding: {
+        agencyStanding: ok({
           status: 'error',
           flag: null,
           message: 'Unexpected registry status.',
-        },
+        }),
       });
       const result = calculateListingScore(raw);
       const agencyCheck = result.checks.find((c) => c.id === 'agencyStanding');
@@ -1223,10 +1220,10 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('normalizes malformed non-array listingSearch fields safely to UNKNOWN', () => {
       const raw = createMalformedChecks({
-        listingSearch: {
+        listingSearch: ok({
           matches: null,
           failedSources: null,
-        },
+        }),
       });
       const result = calculateListingScore(raw);
       const searchCheck = result.checks.find((c) => c.id === 'listingSearch');
@@ -1237,7 +1234,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
 
     it('scores Cash App HIGH_RISK_PAYMENT_METHOD evidence via P2P classification as POINTS_ADVANCE_FEE', () => {
       const raw = createCompliantChecks({
-        untraceablePayment: [
+        untraceablePayment: ok([
           {
             code: 'HIGH_RISK_PAYMENT_METHOD',
             severity: 'critical',
@@ -1245,7 +1242,7 @@ describe('SCRUM-70-T-2: Deterministic listing risk scoring engine', () => {
             explanation: 'P2P payment requested.',
             evidence: 'Cash App',
           },
-        ],
+        ]),
       });
 
       const result = calculateListingScore(raw);

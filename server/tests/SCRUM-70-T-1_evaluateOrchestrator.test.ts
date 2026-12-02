@@ -37,15 +37,18 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
 
   function mockAllWorkers() {
     vi.spyOn(averagePriceService, 'checkPrice').mockResolvedValue({
-      checker: 'price',
-      status: 'pass',
-      severity: null,
-      rent: 2800,
-      baseline: 3000,
-      baselineSource: 'county',
-      region: 'santa_cruz',
-      percentOfBaseline: 93.3,
-      explanation: 'Rent is normal',
+      success: true,
+      data: {
+        checker: 'price',
+        status: 'pass',
+        severity: null,
+        rent: 2800,
+        baseline: 3000,
+        baselineSource: 'county',
+        region: 'santa_cruz',
+        percentOfBaseline: 93.3,
+        explanation: 'Rent is normal',
+      },
     });
 
     vi.spyOn(securityDepositService, 'evaluateSecurityDeposit').mockReturnValue({
@@ -110,14 +113,20 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
     });
 
     vi.spyOn(agencyVerificationService, 'verifyAgencyStanding').mockResolvedValue({
-      status: 'compliant',
-      flag: null,
-      message: 'Entity verified',
+      success: true,
+      data: {
+        status: 'compliant',
+        flag: null,
+        message: 'Entity verified',
+      },
     });
 
     vi.spyOn(listingSearchService, 'listingSearch').mockResolvedValue({
-      matches: [],
-      failedSources: [],
+      success: true,
+      data: {
+        matches: [],
+        failedSources: [],
+      },
     });
   }
 
@@ -184,7 +193,14 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
       const result = await orchestrateEvaluation({ ...validPayload, payment: 'wire' });
 
       expect(highRiskSpy).toHaveBeenCalledWith(['wire_transfer']);
-      expect(result.data.rawChecks.untraceablePayment).toHaveLength(3);
+      expect(result.data.rawChecks.untraceablePayment).toEqual({
+        success: true,
+        data: [
+          expect.objectContaining({ code: 'UNTRACEABLE_PAYMENT' }),
+          expect.objectContaining({ code: 'ADVANCE_FEE_DEPOSIT' }),
+          expect.objectContaining({ code: 'HIGH_RISK_PAYMENT_METHOD' }),
+        ],
+      });
     });
 
     it('extractZip extracts 5-digit postal code when present', () => {
@@ -223,7 +239,10 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
     expect(response.body.data.rawChecks).toBeDefined();
 
     const { rawChecks } = response.body.data;
-    expect(rawChecks.price).toMatchObject({ checker: 'price', status: 'pass' });
+    expect(rawChecks.price).toMatchObject({
+      success: true,
+      data: { checker: 'price', status: 'pass' },
+    });
     expect(rawChecks.securityDeposit).toMatchObject({
       success: true,
       data: { status: 'compliant' },
@@ -232,7 +251,7 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
       success: true,
       data: { status: 'compliant' },
     });
-    expect(rawChecks.untraceablePayment).toEqual([]);
+    expect(rawChecks.untraceablePayment).toEqual({ success: true, data: [] });
     expect(rawChecks.gisQuery).toMatchObject({ success: true, data: { status: 'compliant' } });
     expect(rawChecks.landUse).toMatchObject({ success: true, data: { status: 'compliant' } });
     expect(landUseSpy).toHaveBeenCalledWith({
@@ -243,8 +262,11 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
       success: true,
       data: { status: 'compliant' },
     });
-    expect(rawChecks.agencyStanding).toMatchObject({ status: 'compliant' });
-    expect(rawChecks.listingSearch).toMatchObject({ matches: [] });
+    expect(rawChecks.agencyStanding).toMatchObject({
+      success: true,
+      data: { status: 'compliant' },
+    });
+    expect(rawChecks.listingSearch).toMatchObject({ success: true, data: { matches: [] } });
 
     // Also assert minimal payload with nullish optional fields (including omitted listingUrl and payment) succeeds
     const minimalPayload = {
@@ -296,15 +318,18 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
     vi.spyOn(averagePriceService, 'checkPrice').mockImplementation(async () => {
       await delayWorker('price');
       return {
-        checker: 'price',
-        status: 'pass',
-        severity: null,
-        rent: 2800,
-        baseline: 3000,
-        baselineSource: 'county',
-        region: 'santa_cruz',
-        percentOfBaseline: 93.3,
-        explanation: 'Rent is normal',
+        success: true,
+        data: {
+          checker: 'price',
+          status: 'pass',
+          severity: null,
+          rent: 2800,
+          baseline: 3000,
+          baselineSource: 'county',
+          region: 'santa_cruz',
+          percentOfBaseline: 93.3,
+          explanation: 'Rent is normal',
+        },
       };
     });
     vi.spyOn(securityDepositService, 'evaluateSecurityDeposit').mockReturnValue({
@@ -362,14 +387,18 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
         },
       };
     });
-    vi.spyOn(agencyVerificationService, 'verifyAgencyStanding').mockImplementation(async () =>
-      delayWorker('agency'),
-    );
+    vi.spyOn(agencyVerificationService, 'verifyAgencyStanding').mockImplementation(async () => ({
+      success: true,
+      data: await delayWorker('agency'),
+    }));
     vi.spyOn(listingSearchService, 'listingSearch').mockImplementation(async () => {
       await delayWorker('search');
       return {
-        matches: [],
-        failedSources: [],
+        success: true,
+        data: {
+          matches: [],
+          failedSources: [],
+        },
       };
     });
 
@@ -457,7 +486,7 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
 
     // Test orchestrator timeout isolation using 50ms worker timeout option
     vi.spyOn(averagePriceService, 'checkPrice').mockImplementation(
-      () => new Promise<averagePriceService.PriceCheckResult>(() => {}),
+      () => new Promise<Awaited<ReturnType<typeof averagePriceService.checkPrice>>>(() => {}),
     );
 
     const orchestratorResult = await orchestrateEvaluation(validPayload, {

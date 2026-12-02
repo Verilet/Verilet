@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { invalidInput, ok, type ServiceResult } from '../schemas/serviceResult.js';
+import { parseHttpUrl } from '../utils/url.js';
+
+/** Error returned when findListingCopies input fails validation. */
+export const INVALID_LISTING_SEARCH_INPUT = 'Invalid listing search input';
 
 /** Maximum number of listing copies returned. */
 export const MAX_MATCHES = 5;
@@ -151,21 +156,6 @@ interface CollectedMatch {
   readonly site: string;
   readonly title: string | null;
   readonly matchedBy: SearchSource[];
-}
-
-/**
- * Parses a URL once, so the helpers that use it can share the parsed URL.
- *
- * @param rawUrl URL text, e.g. from a search API.
- * @return The parsed URL, or null if it is not a valid http(s) URL.
- */
-export function parseHttpUrl(rawUrl: string): URL | null {
-  try {
-    const url = new URL(rawUrl);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -399,11 +389,17 @@ function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | null> 
  * photo search when the address search found fewer than MAX_MATCHES copies.
  *
  * @param input Listing address, photo URLs, and the listing's own URL.
- * @return Up to MAX_MATCHES matches and the searches that failed.
- * @throws ZodError if the input is invalid.
+ * @return Envelope with up to MAX_MATCHES matches and the searches that failed, or a failure
+ *   (before any network call) when the input is invalid.
  */
-export async function findListingCopies(input: ListingSearchInput): Promise<ListingSearchResult> {
-  const { address, photos, excludeUrl } = ListingSearchInputSchema.parse(input);
+export async function findListingCopies(
+  input: ListingSearchInput,
+): Promise<ServiceResult<ListingSearchResult>> {
+  const parsed = ListingSearchInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return invalidInput(INVALID_LISTING_SEARCH_INPUT, parsed.error);
+  }
+  const { address, photos, excludeUrl } = parsed.data;
   const parsedExcludeUrl = excludeUrl ? parseHttpUrl(excludeUrl) : null;
   const excludeKey = parsedExcludeUrl ? normalizeUrl(parsedExcludeUrl) : null;
 
@@ -451,13 +447,13 @@ export async function findListingCopies(input: ListingSearchInput): Promise<List
     }
   }
 
-  return {
+  return ok({
     matches: [...collected.values()].map((match) => ({
       ...match,
       matchedBy: [...match.matchedBy],
     })),
     failedSources,
-  };
+  });
 }
 
 /**
@@ -465,15 +461,15 @@ export async function findListingCopies(input: ListingSearchInput): Promise<List
  * Connecting findListingCopies to the orchestrator is out of scope for SCRUM-64-T-1.
  *
  * @param input Evaluation request (unused).
- * @return A compliant result with no matches.
+ * @return A compliant result envelope with no matches.
  */
-export async function listingSearch(input?: unknown): Promise<ListingSearchResult> {
+export async function listingSearch(input?: unknown): Promise<ServiceResult<ListingSearchResult>> {
   void input;
-  return {
+  return ok({
     status: 'compliant',
     flag: null,
     message: 'No mismatched cross-platform duplicate listings detected.',
     matches: [],
     failedSources: [],
-  };
+  });
 }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
 import type { EvaluateRequest, RawChecks } from '../src/schemas/evaluate.schema.js';
+import { ok } from '../src/schemas/serviceResult.js';
 import * as agencyVerificationService from '../src/services/agencyVerification.service.js';
 import * as applicationFeeService from '../src/services/applicationFee.service.js';
 import * as averagePriceService from '../src/services/checkers/averagePrice.service.js';
@@ -33,17 +34,19 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
   };
 
   function mockAllWorkers(): void {
-    vi.spyOn(averagePriceService, 'checkPrice').mockResolvedValue({
-      checker: 'price',
-      status: 'pass',
-      severity: null,
-      rent: 2800,
-      baseline: 3000,
-      baselineSource: 'county',
-      region: 'santa_cruz',
-      percentOfBaseline: 93.3,
-      explanation: 'Rent is normal',
-    });
+    vi.spyOn(averagePriceService, 'checkPrice').mockResolvedValue(
+      ok({
+        checker: 'price',
+        status: 'pass',
+        severity: null,
+        rent: 2800,
+        baseline: 3000,
+        baselineSource: 'county',
+        region: 'santa_cruz',
+        percentOfBaseline: 93.3,
+        explanation: 'Rent is normal',
+      }),
+    );
 
     vi.spyOn(securityDepositService, 'evaluateSecurityDeposit').mockReturnValue({
       success: true,
@@ -106,16 +109,20 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
       },
     });
 
-    vi.spyOn(agencyVerificationService, 'verifyAgencyStanding').mockResolvedValue({
-      status: 'compliant',
-      flag: null,
-      message: 'Entity verified',
-    });
+    vi.spyOn(agencyVerificationService, 'verifyAgencyStanding').mockResolvedValue(
+      ok({
+        status: 'compliant',
+        flag: null,
+        message: 'Entity verified',
+      }),
+    );
 
-    vi.spyOn(listingSearchService, 'listingSearch').mockResolvedValue({
-      matches: [],
-      failedSources: [],
-    });
+    vi.spyOn(listingSearchService, 'listingSearch').mockResolvedValue(
+      ok({
+        matches: [],
+        failedSources: [],
+      }),
+    );
   }
 
   beforeEach(() => {
@@ -252,7 +259,7 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
   describe('Additional normalization and validation edge cases', () => {
     it('normalizes landUse to UNKNOWN with plain-language detail when GIS lookup fails', () => {
       const scored = calculateListingScore({
-        price: {
+        price: ok({
           checker: 'price',
           status: 'pass',
           severity: null,
@@ -262,10 +269,10 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
           region: 'santa_cruz',
           percentOfBaseline: 93.3,
           explanation: 'Rent is normal.',
-        },
+        }),
         securityDeposit: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
         applicationFee: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
-        untraceablePayment: [],
+        untraceablePayment: ok([]),
         gisQuery: {
           success: true,
           data: {
@@ -286,7 +293,7 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
         },
         contactPhone: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
         agencyStanding: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
-        listingSearch: { matches: [], failedSources: [] },
+        listingSearch: ok({ matches: [], failedSources: [] }),
       });
 
       const landUseCheck = scored.checks.find((check) => check.id === 'landUse');
@@ -296,7 +303,7 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
       expect(landUseCheck?.detail).toMatch(/county property records were unavailable/i);
 
       const okGisSkippedLandUse = calculateListingScore({
-        price: {
+        price: ok({
           checker: 'price',
           status: 'pass',
           severity: null,
@@ -306,10 +313,10 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
           region: 'santa_cruz',
           percentOfBaseline: 93.3,
           explanation: 'Rent is normal.',
-        },
+        }),
         securityDeposit: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
         applicationFee: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
-        untraceablePayment: [],
+        untraceablePayment: ok([]),
         gisQuery: {
           success: true,
           data: {
@@ -337,7 +344,7 @@ describe('SCRUM-70-T-3: POST /api/evaluate scoring & flag integration', () => {
         },
         contactPhone: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
         agencyStanding: { status: 'skipped', flag: null, error: 'WORKER_FAILED' },
-        listingSearch: { matches: [], failedSources: [] },
+        listingSearch: ok({ matches: [], failedSources: [] }),
       });
       const okGisLandUseCheck = okGisSkippedLandUse.checks.find((check) => check.id === 'landUse');
       expect(okGisLandUseCheck?.status).toBe('SKIPPED');

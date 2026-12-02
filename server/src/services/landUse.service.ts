@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ServiceResult } from '../schemas/serviceResult.js';
 
 /** Schema for valid land-use input. */
 export const LandUseInputSchema = z.object({
@@ -29,15 +30,7 @@ export interface LandUseData {
 }
 
 /** Result envelope returned by the land-use service. */
-export type LandUseResult =
-  | {
-      readonly success: true;
-      readonly data: LandUseData;
-    }
-  | {
-      readonly success: false;
-      readonly error: string;
-    };
+export type LandUseResult = ServiceResult<LandUseData>;
 
 /** Known assessor land-use codes and their categories. */
 const LAND_USE_CODES: Record<string, LandUseCategory> = {

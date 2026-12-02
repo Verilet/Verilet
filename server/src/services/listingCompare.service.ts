@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { BEDROOM_VALUES, type BedroomValue } from '../schemas/evaluate.schema.js';
+import { invalidInput, ok, type ServiceResult } from '../schemas/serviceResult.js';
+import { parseHttpUrl } from '../utils/url.js';
 import {
   isOnDomain,
-  parseHttpUrl,
   runApiRequest,
   type ListingMatch,
   type ListingSearchResult,
@@ -79,8 +80,14 @@ export const ListingComparisonInputSchema = z.object({
   email: z.email().nullish(),
 });
 
+/** Error returned when checkListingCopies receives an invalid listing. */
+export const INVALID_LISTING_COMPARISON_INPUT = 'Invalid listing comparison input';
+
 /** Listing input accepted by checkListingCopies and compareListingCopies. */
 export type ListingComparisonInput = z.input<typeof ListingComparisonInputSchema>;
+
+/** A listing that has passed ListingComparisonInputSchema. */
+export type ListingComparison = z.output<typeof ListingComparisonInputSchema>;
 
 /**
  * Converts a scraped bedroom value ("2", 2, "Studio", "4 beds") to a BedroomValue.
@@ -444,18 +451,17 @@ function describeRentGap(price: PriceCheck): string {
  * Compares a listing with scraped copies of it and decides whether to flag a mismatch.
  * Makes no network calls.
  *
- * @param listing The listing being checked.
+ * @param listing The listing being checked, already validated by checkListingCopies.
  * @param search Result of findListingCopies for the listing.
  * @param copies Scraped copies; copies that failed to scrape are left out.
  * @return The search result with status, flag, and message set, and each match's scraped rent.
- * @throws ZodError if the listing input is invalid.
  */
 export function compareListingCopies(
-  listing: ListingComparisonInput,
+  listing: ListingComparison,
   search: ListingSearchResult,
   copies: readonly ScrapedCopy[],
 ): ListingSearchResult {
-  const { rent, bedrooms, phone, email } = ListingComparisonInputSchema.parse(listing);
+  const { rent, bedrooms, phone, email } = listing;
 
   const rentByUrl = new Map(copies.map((copy) => [copy.url, copy.rentMin]));
   const matches: ListingMatch[] = search.matches.map((match) => ({
@@ -535,19 +541,22 @@ export function compareListingCopies(
  *
  * @param listing The listing being checked.
  * @param search Result of findListingCopies for the listing.
- * @return The search result with status, flag, and message set.
- * @throws ZodError if the listing input is invalid (before any network call).
+ * @return Envelope with the search result's status, flag, and message set, or a failure (before
+ *   any network call) when the listing input is invalid.
  */
 export async function checkListingCopies(
   listing: ListingComparisonInput,
   search: ListingSearchResult,
-): Promise<ListingSearchResult> {
-  const parsed = ListingComparisonInputSchema.parse(listing);
+): Promise<ServiceResult<ListingSearchResult>> {
+  const parsed = ListingComparisonInputSchema.safeParse(listing);
+  if (!parsed.success) {
+    return invalidInput(INVALID_LISTING_COMPARISON_INPUT, parsed.error);
+  }
   const settled = await Promise.allSettled(
     search.matches.map((match) => scrapeListingCopy(match.url)),
   );
   const copies = settled.flatMap((outcome) =>
     outcome.status === 'fulfilled' && outcome.value ? [outcome.value] : [],
   );
-  return compareListingCopies(parsed, search, copies);
+  return ok(compareListingCopies(parsed.data, search, copies));
 }

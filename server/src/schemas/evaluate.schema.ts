@@ -8,6 +8,8 @@ import type { LandUseResult } from '../services/landUse.service.js';
 import type { PhoneFlagResult } from '../services/phoneFlags.service.js';
 import type { AgencyVerificationResult } from '../services/agencyVerification.service.js';
 import type { ListingSearchResult } from '../services/listingSearch.service.js';
+import { parseHttpUrl } from '../utils/url.js';
+import type { ServiceResult } from './serviceResult.js';
 
 /** Normalized status classification for an individual diagnostic check. */
 export type CheckStatus = 'FLAG' | 'UNKNOWN' | 'OK' | 'SKIPPED';
@@ -55,21 +57,6 @@ export const PAYMENT_VALUES = [
 /** Payment method selection derived from {@link PAYMENT_VALUES}. */
 export type PaymentValue = (typeof PAYMENT_VALUES)[number];
 
-/**
- * Checks whether a string parses as a valid HTTP or HTTPS URL.
- *
- * @param value Raw URL candidate string.
- * @returns True when the string parses with an `http:` or `https:` protocol.
- */
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
 /** The largest rent, deposit or fee accepted, to keep obviously wrong numbers out. */
 export const MAX_AMOUNT = 1_000_000;
 
@@ -79,7 +66,7 @@ export const EvaluateRequestSchema = z.object({
   listingUrl: z
     .string()
     .trim()
-    .refine((url) => url === '' || isValidHttpUrl(url), {
+    .refine((url) => url === '' || parseHttpUrl(url) !== null, {
       message: 'Listing URL must use HTTP or HTTPS protocol',
     })
     .nullish(),
@@ -134,15 +121,15 @@ export interface WorkerFailureFallback {
 
 /** Dictionary of raw evaluation check outputs returned from all 9 concurrent workers. */
 export interface RawChecks {
-  readonly price: PriceCheckResult | WorkerFailureFallback;
+  readonly price: ServiceResult<PriceCheckResult> | WorkerFailureFallback;
   readonly securityDeposit: SecurityDepositResult | WorkerFailureFallback;
   readonly applicationFee: ApplicationFeeResult | WorkerFailureFallback;
-  readonly untraceablePayment: PaymentViolation[] | WorkerFailureFallback;
+  readonly untraceablePayment: ServiceResult<PaymentViolation[]> | WorkerFailureFallback;
   readonly gisQuery: GisQueryResult | WorkerFailureFallback;
   readonly landUse: LandUseResult | WorkerFailureFallback;
   readonly contactPhone: PhoneFlagResult | WorkerFailureFallback;
   readonly agencyStanding: AgencyVerificationResult | WorkerFailureFallback;
-  readonly listingSearch: ListingSearchResult | WorkerFailureFallback;
+  readonly listingSearch: ServiceResult<ListingSearchResult> | WorkerFailureFallback;
 }
 
 /** Standard response envelope returned by the listing evaluation orchestrator. */

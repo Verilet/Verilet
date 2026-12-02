@@ -1,11 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ZodError } from 'zod';
 import {
   BLOCKED_SITES,
   findListingCopies,
+  INVALID_LISTING_SEARCH_INPUT,
   MAX_MATCHES,
   SEARCH_TIMEOUT_MS,
+  type ListingSearchInput,
 } from '../src/services/listingSearch.service.js';
+import { dataOf } from './helpers/serviceResult.js';
+
+/**
+ * Runs findListingCopies and returns its data, failing the test if it returned a failure envelope.
+ *
+ * @param input Listing search input.
+ * @returns The successful search result.
+ */
+async function findCopies(input: ListingSearchInput) {
+  return dataOf(await findListingCopies(input));
+}
 
 const FIRECRAWL_URL = 'https://api.firecrawl.dev/v2/search';
 const VISION_URL = 'https://vision.googleapis.com/v1/images:annotate';
@@ -79,7 +91,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       firecrawl: () => jsonResponse(firecrawlBody([web(zillow, '123 Ocean St | Zillow')])),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [] });
+    const result = await findCopies({ address: ADDRESS, photos: [] });
 
     expect(result).toEqual({
       matches: [
@@ -108,7 +120,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       vision: () => jsonResponse(visionBody([])),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
+    const result = await findCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.matches.map((match) => match.url)).toEqual(urls.slice(0, MAX_MATCHES));
     expect(result.failedSources).toEqual([]);
@@ -128,7 +140,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
         ),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos });
+    const result = await findCopies({ address: ADDRESS, photos });
 
     const visionCalls = callsTo(fetchMock, VISION_URL);
     expect(visionCalls).toHaveLength(1);
@@ -152,7 +164,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       firecrawl: () => jsonResponse(firecrawlBody([web('https://www.rent.com/california/a')])),
       vision: () => jsonResponse(visionBody([page('https://www.apartments.com/b/')])),
     });
-    const two = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
+    const two = await findCopies({ address: ADDRESS, photos: [photo(1)] });
     expect(two.matches.map((match) => match.matchedBy)).toEqual([['address'], ['photo']]);
     expect(two.failedSources).toEqual([]);
 
@@ -160,7 +172,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       firecrawl: () => jsonResponse(firecrawlBody([])),
       vision: () => jsonResponse(visionBody([])),
     });
-    const none = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
+    const none = await findCopies({ address: ADDRESS, photos: [photo(1)] });
     expect(none).toEqual({ matches: [], failedSources: [] });
   });
 
@@ -189,7 +201,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
         ),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
+    const result = await findCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.matches.map((match) => match.url)).toEqual([trulia, local]);
   });
@@ -202,7 +214,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       firecrawl: () => jsonResponse(firecrawlBody([web(marketplace), web(blog), web(local)])),
     });
 
-    const result = await findListingCopies({ address: ADDRESS });
+    const result = await findCopies({ address: ADDRESS });
 
     expect(result.matches.map((match) => [match.url, match.site])).toEqual([
       [marketplace, 'facebook.com'],
@@ -219,7 +231,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       vision: () => jsonResponse(visionBody([page(`${own}#photos`)])),
     });
 
-    const result = await findListingCopies({
+    const result = await findCopies({
       address: ADDRESS,
       photos: [photo(1)],
       excludeUrl: own,
@@ -231,7 +243,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
   it('[Criterion 7] runs only the address search for an address-only listing', async () => {
     const fetchMock = mockFetch({ firecrawl: () => jsonResponse(firecrawlBody([])) });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [] });
+    const result = await findCopies({ address: ADDRESS, photos: [] });
 
     expect(callsTo(fetchMock, FIRECRAWL_URL)).toHaveLength(1);
     expect(callsTo(fetchMock, VISION_URL)).toHaveLength(0);
@@ -244,7 +256,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
   ])('[Criterion 7] runs only the photo search for a listing with %s', async (_label, input) => {
     const fetchMock = mockFetch({ vision: () => jsonResponse(visionBody([])) });
 
-    const result = await findListingCopies(input);
+    const result = await findCopies(input);
 
     expect(callsTo(fetchMock, FIRECRAWL_URL)).toHaveLength(0);
     expect(callsTo(fetchMock, VISION_URL)).toHaveLength(1);
@@ -258,11 +270,13 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
     ['a photo that is not a URL', { address: ADDRESS, photos: ['not-a-url'] }],
     ['a non-http photo URL', { address: ADDRESS, photos: ['ftp://example.com/a.jpg'] }],
   ])(
-    '[Criterion 7] rejects input with %s with a ZodError and makes no API call',
+    '[Criterion 7] rejects input with %s with a failure envelope and makes no API call',
     async (_label, input) => {
       const fetchMock = mockFetch({});
 
-      await expect(findListingCopies(input)).rejects.toBeInstanceOf(ZodError);
+      const result = await findListingCopies(input);
+
+      expect(result).toMatchObject({ success: false, error: INVALID_LISTING_SEARCH_INPUT });
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
@@ -274,7 +288,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       vision: () => jsonResponse(visionBody([page(apartments)])),
     });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
+    const result = await findCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.matches).toEqual([
       expect.objectContaining({ url: apartments, matchedBy: ['photo'] }),
@@ -290,7 +304,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
       vision: hangUntilAborted,
     });
 
-    const pending = findListingCopies({ address: ADDRESS, photos: [photo(1)] });
+    const pending = findCopies({ address: ADDRESS, photos: [photo(1)] });
     await vi.advanceTimersByTimeAsync(SEARCH_TIMEOUT_MS);
     const result = await pending;
 
@@ -304,7 +318,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
     vi.stubEnv('FIRECRAWL_API_KEY', '');
     const fetchMock = mockFetch({ vision: () => jsonResponse(visionBody([])) });
 
-    const result = await findListingCopies({ address: ADDRESS, photos: [photo(1)] });
+    const result = await findCopies({ address: ADDRESS, photos: [photo(1)] });
 
     expect(result.failedSources).toEqual(['address']);
     expect(callsTo(fetchMock, FIRECRAWL_URL)).toHaveLength(0);
@@ -314,7 +328,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
   it('[Criterion 8] treats a response with an unexpected shape as a failed search', async () => {
     mockFetch({ firecrawl: () => jsonResponse({ unexpected: true }) });
 
-    const result = await findListingCopies({ address: ADDRESS });
+    const result = await findCopies({ address: ADDRESS });
 
     expect(result).toEqual({ matches: [], failedSources: ['address'] });
   });
@@ -328,7 +342,7 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
         ),
     });
 
-    const result = await findListingCopies({ photos: [photo(1)] });
+    const result = await findCopies({ photos: [photo(1)] });
 
     expect(result.matches).toEqual([
       { url: zumper, site: 'zumper.com', title: 'Ocean St rentals', matchedBy: ['photo'] },

@@ -34,12 +34,13 @@ Serves SCRUM-70 (orchestrate full listing evaluation). This task implements the 
     1. `price`: `checkPrice({ rent: input.rent, spaceType, zip })` (adapting `bedrooms` to `spaceType` and extracting 5-digit zip from `location`).
     2. `securityDeposit`: `evaluateSecurityDeposit({ rent: input.rent, deposit: input.securityDeposit })`.
     3. `applicationFee`: `evaluateApplicationFee({ applicationFee: input.applicationFee })`.
-    4. `untraceablePayment`: `detectUntraceablePayment(input.description)`.
+    4. `untraceablePayment`: `detectUntraceablePayment(input.description)`, `detectAdvanceFee(input.description)`, and `detectHighRiskSelections(...)` combined into one list and wrapped as `{ success: true, data: violations }`.
     5. `gisQuery`: `evaluateGisQuery({ address: input.location })`.
     6. `landUse`: `evaluateLandUse({ useCode, useDescription })` (chained with `gisQuery` parcel records when available, defaulting safely to null if unverified or failed).
     7. `contactPhone`: `evaluatePhoneAreaCode(input.contactPhone)` (delegated to phone flags service).
     8. `agencyStanding`: `verifyAgencyStanding(input.landlord)` (stubbed/delegated to agency verification service).
     9. `listingSearch`: `listingSearch(input)` (stubbed/delegated to duplicate listing search service).
+  - Every worker returns the shared envelope `ServiceResult<T>` (`server/src/schemas/serviceResult.ts`): `{ success: true, data }` or `{ success: false, error, details? }`, where `data` is that worker's own result.
   - Enforces a 5,000ms timeout per worker invocation.
   - Normalizes results: fulfilled promises retain their output; rejected or timed-out promises return fallback `{ status: 'skipped', flag: null, error: 'WORKER_FAILED' }`.
   - Resolves to `{ success: true, data: { rawChecks } }` with `rawChecks` containing all 9 results keyed by checker name.

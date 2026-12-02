@@ -6,6 +6,7 @@ import type {
   ScoreResult,
   WorkerFailureFallback,
 } from '../schemas/evaluate.schema.js';
+import type { ServiceResult } from '../schemas/serviceResult.js';
 import { isP2pPaymentMethod } from './paymentFlags.service.js';
 
 export type { CheckResult, CheckStatus, RiskRating, ScoreResult };
@@ -80,11 +81,6 @@ const LISTING_SEARCH_SOURCE_COUNT = 2;
 export const INSUFFICIENT_DATA_SUMMARY =
   "We couldn't verify enough checks to calculate a reliable risk score. Try adding more listing details (such as a full street address with ZIP code, security deposit, application fee, landlord name, phone number, or description).";
 
-/** Standard success/failure envelope shape shared by evaluation worker services. */
-type WorkerEnvelope<Data> =
-  | { readonly success: true; readonly data: Data }
-  | { readonly success: false; readonly error: string };
-
 /** Minimum payload structure shared by envelope-based evaluation workers. */
 interface WorkerCheckData {
   /** Raw worker status string (e.g., 'compliant', 'warning', 'violation', 'skipped'). */
@@ -114,7 +110,7 @@ interface CheckBuilder {
 
 /** Configuration object for normalizing an envelope-based worker output. */
 interface NormalizeEnvelopeParams<Data extends WorkerCheckData> {
-  readonly raw: WorkerEnvelope<Data> | WorkerFailureFallback;
+  readonly raw: ServiceResult<Data> | WorkerFailureFallback;
   readonly builder: CheckBuilder;
   readonly defaults: EnvelopeFallbackMessages;
   readonly mapData: (data: Data, check: CheckBuilder) => CheckResult;
@@ -187,6 +183,32 @@ function createCheckBuilder(id: string, title: string): CheckBuilder {
   };
 }
 
+/** A worker's unwrapped data, or the UNKNOWN check to report when it produced none. */
+type UnwrappedWorker<Data> = { readonly data: Data } | { readonly check: CheckResult };
+
+/**
+ * Unwraps a worker's {@link ServiceResult}. A worker failure fallback or a `success: false`
+ * envelope becomes an UNKNOWN check; otherwise the worker's data is returned for mapping.
+ *
+ * @param raw Worker output or worker failure fallback.
+ * @param builder CheckResult factory for this check.
+ * @param defaults Explanations used when the worker failed or returned no error message.
+ * @returns The worker's data, or the UNKNOWN check to report.
+ */
+function unwrapWorkerResult<Data>(
+  raw: ServiceResult<Data> | WorkerFailureFallback | null | undefined,
+  builder: CheckBuilder,
+  defaults: Pick<EnvelopeFallbackMessages, 'workerFailureDetail' | 'invalidInputDetail'>,
+): UnwrappedWorker<Data> {
+  if (!raw || isWorkerFailure(raw)) {
+    return { check: builder.unknown(defaults.workerFailureDetail) };
+  }
+  if (!raw.success) {
+    return { check: builder.unknown(nonEmptyDetail(raw.error, defaults.invalidInputDetail)) };
+  }
+  return { data: raw.data };
+}
+
 /**
  * Handles common worker-failure, invalid-input, and skipped states for envelope-based workers
  * before delegating active findings to the check-specific mapper.
@@ -200,16 +222,14 @@ function normalizeEnvelopeCheck<Data extends WorkerCheckData>({
   defaults,
   mapData,
 }: NormalizeEnvelopeParams<Data>): CheckResult {
-  if (!raw || isWorkerFailure(raw)) {
-    return builder.unknown(defaults.workerFailureDetail);
+  const unwrapped = unwrapWorkerResult(raw, builder, defaults);
+  if ('check' in unwrapped) {
+    return unwrapped.check;
   }
-  if (!raw.success) {
-    return builder.unknown(nonEmptyDetail(raw.error, defaults.invalidInputDetail));
+  if (unwrapped.data.status === 'skipped') {
+    return builder.skipped(nonEmptyDetail(unwrapped.data.message, defaults.skippedDetail));
   }
-  if (raw.data.status === 'skipped') {
-    return builder.skipped(nonEmptyDetail(raw.data.message, defaults.skippedDetail));
-  }
-  return mapData(raw.data, builder);
+  return mapData(unwrapped.data, builder);
 }
 
 /**
@@ -236,12 +256,17 @@ function buildPriceFallbackDetail(
  * @param price Raw output from average price checker worker or fallback.
  * @returns Normalized price CheckResult.
  */
-function normalizePrice(price: RawChecks['price']): CheckResult {
+function normalizePrice(raw: RawChecks['price']): CheckResult {
   const check = createCheckBuilder('price', 'Price Baseline Comparison');
 
-  if (!price || isWorkerFailure(price)) {
-    return check.unknown('Price evaluation could not be completed due to worker failure.');
+  const unwrapped = unwrapWorkerResult(raw, check, {
+    workerFailureDetail: 'Price evaluation could not be completed due to worker failure.',
+    invalidInputDetail: 'Invalid price check input.',
+  });
+  if ('check' in unwrapped) {
+    return unwrapped.check;
   }
+  const price = unwrapped.data;
 
   if (price.status === 'not_evaluated') {
     return check.unknown(
@@ -395,11 +420,20 @@ function normalizeApplicationFee(fee: RawChecks['applicationFee']): CheckResult 
  * @param payment Raw payment violation array or worker failure fallback.
  * @returns Normalized payment method CheckResult.
  */
-function normalizePayment(payment: RawChecks['untraceablePayment']): CheckResult {
+function normalizePayment(raw: RawChecks['untraceablePayment']): CheckResult {
   const check = createCheckBuilder('untraceablePayment', 'Payment Method Security');
+  const workerFailureDetail = 'Payment risk check could not be completed due to worker failure.';
 
-  if (!payment || isWorkerFailure(payment) || !Array.isArray(payment)) {
-    return check.unknown('Payment risk check could not be completed due to worker failure.');
+  const unwrapped = unwrapWorkerResult(raw, check, {
+    workerFailureDetail,
+    invalidInputDetail: 'Invalid payment check input.',
+  });
+  if ('check' in unwrapped) {
+    return unwrapped.check;
+  }
+  const payment = unwrapped.data;
+  if (!Array.isArray(payment)) {
+    return check.unknown(workerFailureDetail);
   }
 
   if (payment.length === 0) {
@@ -645,49 +679,47 @@ function normalizeContactPhone(phone: RawChecks['contactPhone']): CheckResult {
  * @returns Normalized agency standing CheckResult.
  */
 function normalizeAgencyStanding(agency: RawChecks['agencyStanding']): CheckResult {
-  const check = createCheckBuilder('agencyStanding', 'Rental Agency Business Registry');
+  return normalizeEnvelopeCheck({
+    raw: agency,
+    builder: createCheckBuilder('agencyStanding', 'Rental Agency Business Registry'),
+    defaults: {
+      workerFailureDetail:
+        'Agency business registry verification could not be completed due to worker failure.',
+      invalidInputDetail: 'Invalid landlord or rental agency input.',
+      skippedDetail: 'Landlord or rental agency not specified; check skipped.',
+    },
+    mapData: (data, check) => {
+      if (data.flag === 'SUSPENDED_ENTITY') {
+        return check.flag(
+          POINTS_SUSPENDED_ENTITY,
+          nonEmptyDetail(
+            data.message,
+            'Rental entity is suspended or inactive in corporate registry.',
+          ),
+        );
+      }
 
-  if (!agency || isWorkerFailure(agency)) {
-    return check.unknown(
-      'Agency business registry verification could not be completed due to worker failure.',
-    );
-  }
+      if (data.flag === 'UNREGISTERED_ENTITY' || data.status === 'warning') {
+        return check.flag(
+          POINTS_UNREGISTERED_ENTITY,
+          nonEmptyDetail(
+            data.message,
+            'Rental agency could not be verified in corporate business registry.',
+          ),
+        );
+      }
 
-  if (agency.status === 'skipped') {
-    return check.skipped(
-      nonEmptyDetail(agency.message, 'Landlord or rental agency not specified; check skipped.'),
-    );
-  }
+      if (data.status === 'compliant') {
+        return check.ok(
+          nonEmptyDetail(data.message, 'Entity verified in active corporate business registry.'),
+        );
+      }
 
-  if (agency.flag === 'SUSPENDED_ENTITY') {
-    return check.flag(
-      POINTS_SUSPENDED_ENTITY,
-      nonEmptyDetail(
-        agency.message,
-        'Rental entity is suspended or inactive in corporate registry.',
-      ),
-    );
-  }
-
-  if (agency.flag === 'UNREGISTERED_ENTITY' || agency.status === 'warning') {
-    return check.flag(
-      POINTS_UNREGISTERED_ENTITY,
-      nonEmptyDetail(
-        agency.message,
-        'Rental agency could not be verified in corporate business registry.',
-      ),
-    );
-  }
-
-  if (agency.status === 'compliant') {
-    return check.ok(
-      nonEmptyDetail(agency.message, 'Entity verified in active corporate business registry.'),
-    );
-  }
-
-  return check.unknown(
-    nonEmptyDetail(agency.message, 'Agency business registry returned an unrecognized status.'),
-  );
+      return check.unknown(
+        nonEmptyDetail(data.message, 'Agency business registry returned an unrecognized status.'),
+      );
+    },
+  });
 }
 
 /**
@@ -696,16 +728,21 @@ function normalizeAgencyStanding(agency: RawChecks['agencyStanding']): CheckResu
  * @param search Raw duplicate listing search result or worker failure fallback.
  * @returns Normalized duplicate listing search CheckResult.
  */
-function normalizeListingSearch(search: RawChecks['listingSearch']): CheckResult {
+function normalizeListingSearch(raw: RawChecks['listingSearch']): CheckResult {
   const check = createCheckBuilder('listingSearch', 'Cross-Platform Duplicate Detection');
+  const workerFailureDetail =
+    'Duplicate listing search could not be completed due to worker failure.';
 
-  if (
-    !search ||
-    isWorkerFailure(search) ||
-    !Array.isArray(search.matches) ||
-    !Array.isArray(search.failedSources)
-  ) {
-    return check.unknown('Duplicate listing search could not be completed due to worker failure.');
+  const unwrapped = unwrapWorkerResult(raw, check, {
+    workerFailureDetail,
+    invalidInputDetail: 'Invalid duplicate listing search input.',
+  });
+  if ('check' in unwrapped) {
+    return unwrapped.check;
+  }
+  const search = unwrapped.data;
+  if (!Array.isArray(search.matches) || !Array.isArray(search.failedSources)) {
+    return check.unknown(workerFailureDetail);
   }
 
   if (search.status === 'skipped') {

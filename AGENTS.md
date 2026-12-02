@@ -32,7 +32,7 @@ Monorepo architecture with two main packages:
 
 Key dependencies:
 
-- Validation: Zod schemas for form inputs, scraper outputs, and API payloads.
+- Validation: Zod schemas at system boundaries only (form inputs, HTTP request bodies, external API and scraper responses, browser storage, env vars). See [`docs/architecture.md` §3](./docs/architecture.md#3-core-architectural-invariants).
 - Scraping: Cheerio for static HTML extraction from listing sources.
 - Database: MongoDB via Mongoose (ODM).
 - Testing: Vitest for client unit tests (`client/tests/`) and server endpoint tests (`server/tests/`).
@@ -74,7 +74,7 @@ npm run format:check # Verifies formatting without writing
 
 1. Spec-driven development:
    - Review or create interface specifications under `docs/specs/` before writing route handlers, services, or data models.
-   - Do not implement ad-hoc request formats without corresponding Zod schemas.
+   - Do not implement ad-hoc HTTP request formats without corresponding Zod schemas.
 
 2. Backend patterns (`server/src/`):
    - Keep controllers, route definitions, and service logic separate across their designated directories (`controllers/`, `routes/`, `services/`, `models/`).
@@ -93,7 +93,8 @@ npm run format:check # Verifies formatting without writing
 
 4. Type safety:
    - TypeScript strict mode is enabled. Do not use `any` unless strictly required for third-party compatibility; prefer `unknown` with type narrowing.
-   - Shared data contracts should be typed via Zod inference (`z.infer<typeof schema>`).
+   - Zod validation is required only at system boundaries: HTTP `req.body` / query / params, external API and scraper responses, browser storage and URL data, and environment variables. Types for data that crosses a boundary come from `z.infer<typeof schema>`.
+   - Internal service, controller, and helper calls rely on TypeScript types. Do not add a colocated Zod input schema to an internal service (e.g. `gisQuery`, `securityDeposit`, `phoneFlags`) just to re-validate data a route schema already validated.
 
 ## CSE 115A Sprint Task Rules
 

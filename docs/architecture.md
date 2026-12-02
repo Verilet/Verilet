@@ -131,10 +131,21 @@ Agents and contributors must maintain the following architectural rules:
    - `app.ts` must never invoke `connectDatabase()` or `app.listen()`.
    - Database connection and HTTP port listening occur strictly in `index.ts`. This allows Supertest tests to spin up `app` without live network port binding or database locks.
 3. **Strict Request & Response Envelopes:**
-   - Every input payload must be validated via Zod schemas.
+   - Validate data with Zod only where it enters the system from outside, where TypeScript can't vouch for it:
+     - HTTP request bodies, query strings, and route params (`req.body`, `req.query`, `req.params`).
+     - Responses from external APIs and scrapers (HUD, OpenCorporates, assessor and GIS services, scraped HTML fields).
+     - Browser storage and URL data (`sessionStorage`, `localStorage`, share links, router state).
+     - Environment variables.
+     - Form input on the client before it is sent.
+   - Internal calls between services, controllers, and helpers rely on TypeScript types and do not re-validate. Once `req.body` passes the route's Zod schema, services receive already-typed data. Define their input types as `interface` or `type` (or `z.infer` of the boundary schema), not as a new Zod schema.
    - API endpoints must return consistent JSON envelopes:
      - **Success:** `{ "success": true, "data": { ... } }`
      - **Error:** `{ "success": false, "error": "Message", "details": ... }`
+   - Every evaluation worker service (each one the orchestrator calls, and future workers such as `findListingCopies`) returns the same envelope, typed as `ServiceResult<T>` from `server/src/schemas/serviceResult.ts`:
+     - `{ success: true, data: T }`, where `T` is that worker's own result (it differs per worker).
+     - `{ success: false, error, details? }` for failures the worker expects: invalid input, a timeout, an upstream outage, a failed database lookup.
+     - Workers never throw on purpose. A thrown error means a bug; the orchestrator catches it and records `WORKER_FAILED`.
+     - Pure helpers inside a service (such as `detectUntraceablePayment` or `compareListingCopies`) may return plain values; the envelope belongs to the function a caller treats as the worker.
 4. **Timeouts and Fault Tolerance:**
    - All outgoing external requests must specify an explicit timeout.
    - Downstream scrape failures or anti-bot blocks must never crash the Node.js server. The API must catch errors and return a graceful failure payload so the client can fall back to manual form entry.

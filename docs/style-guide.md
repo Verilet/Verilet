@@ -96,13 +96,20 @@ In accordance with Google TypeScript style:
   export type SpaceType = 'shared_room' | 'single_room' | '1br' | '2br';
   export type ComplianceStatus = 'compliant' | 'warning' | 'violation' | 'skipped';
   ```
-- Use **Zod inference** for schemas that validate runtime data:
+- Use **Zod inference** for schemas at system boundaries, where data arrives from outside the code (HTTP request bodies, external API and scraper responses, browser storage, env vars; see [`architecture.md` §3](./architecture.md#3-core-architectural-invariants)):
   ```ts
-  export const SecurityDepositInputSchema = z.object({
-    rent: z.number().positive().nullable().optional(),
-    deposit: z.number().positive().nullable().optional(),
+  export const EvaluateRequestSchema = z.object({
+    rent: z.number().positive(),
+    securityDeposit: z.number().min(0).nullish(),
   });
-  export type SecurityDepositInput = z.infer<typeof SecurityDepositInputSchema>;
+  export type EvaluateRequest = z.infer<typeof EvaluateRequestSchema>;
+  ```
+- Use a plain **`interface`** for internal service inputs. Data passed between services has already been validated at the boundary, so do not re-validate it with a second Zod schema:
+  ```ts
+  export interface SecurityDepositInput {
+    rent: number | null;
+    deposit: number | null;
+  }
   ```
 
 ---

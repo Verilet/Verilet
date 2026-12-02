@@ -121,7 +121,7 @@ Serves <parent-story-id> (<short summary of parent story>). [Explain what this s
 
 ## Specs
 
-- [Detailed input parameters, Zod validation schemas, data types.]
+- [Detailed input parameters and data types. Name a Zod schema only for data crossing a system boundary (HTTP request, external API or scraper response, browser storage, env var).]
 - [Business rules, statutory thresholds, calculation logic.]
 - [Output data contracts, standardized JSON envelopes, HTTP status codes.]
 - [Error handling, timeout limits (5000ms), and fallback behavior.]
@@ -129,7 +129,7 @@ Serves <parent-story-id> (<short summary of parent story>). [Explain what this s
 ## Requirements
 
 - [File paths where code must reside, e.g. server/src/services/<name>.service.ts.]
-- [Input validation and derived types must use Zod.]
+- [Data entering at a system boundary is validated with Zod and typed with `z.infer`; internal service inputs use TypeScript `interface` or `type` (see docs/architecture.md §3).]
 - [All unit tests must be located in server/tests/<task-id>_<name>.test.ts with zero external network dependencies.]
 - [Explicit constraints, e.g. no database migrations or client modifications in this task.]
 

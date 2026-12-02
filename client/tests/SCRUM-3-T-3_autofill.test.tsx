@@ -476,4 +476,55 @@ describe('SCRUM-3-T-3: ListingForm autofill integration', () => {
     expect(rentInput).toHaveValue('invalid-rent');
     expect(screen.getByLabelText('City or address')).toHaveValue('200 High St, Santa Cruz, CA');
   });
+
+  it('preserves scraped photo URLs from autofill and forwards them on form submit', async () => {
+    mockFetchSuccess({
+      success: true,
+      data: {
+        title: 'Ocean View Studio',
+        rent: 2100,
+        address: '100 Beach St, Santa Cruz, CA',
+        description: 'Bright studio near the beach.',
+        photos: ['https://images.craigslist.org/p1.jpg', 'ftp://invalid.example.com/skip.jpg'],
+      },
+    });
+
+    const onSubmit = vi.fn();
+    const { user } = renderForm(onSubmit);
+    await user.type(screen.getByLabelText('Listing link'), VALID_URL);
+    await user.click(screen.getByRole('button', { name: 'Autofill' }));
+
+    expect(await screen.findByText('Details filled. Please review below.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Bedrooms'), 'studio');
+    await user.click(screen.getByRole('button', { name: 'Check listing' }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].photoUrls).toEqual(['https://images.craigslist.org/p1.jpg']);
+  });
+
+  it('caps scraped photo URLs at 5 when autofill returns more than 5 photos', async () => {
+    const manyPhotos = [1, 2, 3, 4, 5, 6, 7].map((n) => `https://images.craigslist.org/p${n}.jpg`);
+    mockFetchSuccess({
+      success: true,
+      data: {
+        title: 'Ocean View Studio',
+        rent: 2100,
+        address: '100 Beach St, Santa Cruz, CA',
+        description: 'Bright studio near the beach.',
+        photos: manyPhotos,
+      },
+    });
+
+    const onSubmit = vi.fn();
+    const { user } = renderForm(onSubmit);
+    await user.type(screen.getByLabelText('Listing link'), VALID_URL);
+    await user.click(screen.getByRole('button', { name: 'Autofill' }));
+
+    expect(await screen.findByText('Details filled. Please review below.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Bedrooms'), 'studio');
+    await user.click(screen.getByRole('button', { name: 'Check listing' }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].photoUrls).toEqual(manyPhotos.slice(0, 5));
+  });
 });

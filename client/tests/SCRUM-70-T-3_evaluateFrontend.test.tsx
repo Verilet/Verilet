@@ -128,6 +128,7 @@ describe('SCRUM-70-T-3: Frontend evaluation integration, loading overlay, and di
       applicationFee: VALID_INPUT.applicationFee,
       contactPhone: VALID_INPUT.contactPhone,
       description: VALID_INPUT.description,
+      photoData: ['aW1n'],
     });
     expect(parsedBody).not.toHaveProperty('photos');
 
@@ -576,6 +577,59 @@ describe('SCRUM-70-T-3: Frontend evaluation integration, loading overlay, and di
       } as Response);
 
       await expect(checkListing(VALID_INPUT)).rejects.toThrow();
+    });
+
+    it('includes scraped photo URLs in POST /api/evaluate when photoUrls are provided', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            score: 10,
+            rating: 'LOW',
+            summary: 'Low risk (10/100): checks completed.',
+            checks: SAMPLE_CHECKS,
+            rawChecks: {},
+          },
+        }),
+      } as Response);
+
+      const photoUrls = ['https://images.craigslist.org/photo1.jpg'];
+      await checkListing({ ...VALID_INPUT, photoUrls });
+
+      const [, options] = fetchSpy.mock.calls[0];
+      const parsedBody = JSON.parse(String(options?.body));
+      expect(parsedBody.photos).toEqual(photoUrls);
+    });
+
+    it('caps combined uploaded photoData and scraped photos at 5 total', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            score: 10,
+            rating: 'LOW',
+            summary: 'Low risk (10/100): checks completed.',
+            checks: SAMPLE_CHECKS,
+            rawChecks: {},
+          },
+        }),
+      } as Response);
+
+      const uploaded = [
+        new File(['img'], 'a.png', { type: 'image/png' }),
+        new File(['img'], 'b.png', { type: 'image/png' }),
+      ];
+      const photoUrls = [1, 2, 3, 4, 5].map((n) => `https://images.craigslist.org/p${n}.jpg`);
+      await checkListing({ ...VALID_INPUT, photos: uploaded, photoUrls });
+
+      const [, options] = fetchSpy.mock.calls[0];
+      const parsedBody = JSON.parse(String(options?.body));
+      expect(parsedBody.photoData).toEqual(['aW1n', 'aW1n']);
+      expect(parsedBody.photos).toEqual(photoUrls.slice(0, 3));
     });
   });
 });

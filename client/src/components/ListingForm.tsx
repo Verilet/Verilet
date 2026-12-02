@@ -90,6 +90,7 @@ export default function ListingForm({
   const [errors, setErrors] = useState<FormErrors>({});
   const [autofilling, setAutofilling] = useState(false);
   const [autofillMessage, setAutofillMessage] = useState<string | null>(null);
+  const [scrapedPhotos, setScrapedPhotos] = useState<string[]>([]);
   const fieldRefs = useRef<Partial<Record<FormField, HTMLElement | null>>>({});
   const userTypedFields = useRef<Set<TextField>>(new Set());
   const autofilledFields = useRef<Set<TextField>>(new Set());
@@ -136,6 +137,7 @@ export default function ListingForm({
       clearError(field);
       if (field === 'listingUrl') {
         setAutofillMessage(null);
+        setScrapedPhotos([]);
       } else {
         if (value.trim()) {
           userTypedFields.current.add(field);
@@ -185,11 +187,16 @@ export default function ListingForm({
     setAutofillMessage(AUTOFILL_READING);
     try {
       const found = await autofillListing(link.data);
-      const foundAnything = Boolean(found.rent || found.location || found.description);
+      const foundPhotos = found.photos ?? [];
+      const foundAnything = Boolean(
+        found.rent || found.location || found.description || foundPhotos.length > 0,
+      );
       if (!foundAnything) {
+        setScrapedPhotos([]);
         setAutofillMessage(AUTOFILL_EMPTY);
         return;
       }
+      setScrapedPhotos(foundPhotos);
 
       const isUserTypedRent = userTypedFields.current.has('rent');
       const isUserTypedLocation = userTypedFields.current.has('location');
@@ -280,7 +287,7 @@ export default function ListingForm({
       return;
     }
     setErrors({});
-    onSubmit(result.data);
+    onSubmit(scrapedPhotos.length > 0 ? { ...result.data, photoUrls: scrapedPhotos } : result.data);
   }
 
   /** Resolves the accessibility error ID for aria-describedby if a field has an error. */

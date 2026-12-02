@@ -43,7 +43,7 @@ const MONEY_PATTERN = /^\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/;
 const PHONE_PATTERN = /^[+\d\s().-]+$/;
 const MAX_DESCRIPTION_LENGTH = 5000;
 export const MAX_PHOTOS = 10;
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
 function parseMoney(value: string): number {
   return Number(value.replace(/[$,\s]/g, ''));
@@ -122,8 +122,9 @@ export const listingFormSchema = z.object({
     )
     .refine(
       (files) => files.every((file) => file.size <= MAX_PHOTO_BYTES),
-      'Each photo must be 10 MB or smaller.',
+      'Each photo must be 4 MB or smaller.',
     ),
+  photoUrls: z.array(z.string()).max(MAX_PHOTOS, `Add up to ${MAX_PHOTOS} photos.`).optional(),
 });
 
 export type ValidationResult =

@@ -7,7 +7,7 @@ import type { GisQueryResult } from '../services/gisQuery.service.js';
 import type { LandUseResult } from '../services/landUse.service.js';
 import type { PhoneFlagResult } from '../services/phoneFlags.service.js';
 import type { AgencyVerificationResult } from '../services/agencyVerification.service.js';
-import type { ListingSearchResult } from '../services/listingSearch.service.js';
+import { MAX_PHOTOS, type ListingSearchResult } from '../services/listingSearch.service.js';
 
 /** Normalized status classification for an individual diagnostic check. */
 export type CheckStatus = 'FLAG' | 'UNKNOWN' | 'OK' | 'SKIPPED';
@@ -73,54 +73,90 @@ function isValidHttpUrl(value: string): boolean {
 /** The largest rent, deposit or fee accepted, to keep obviously wrong numbers out. */
 export const MAX_AMOUNT = 1_000_000;
 
+/** Maximum base64 string length per uploaded photo (~4.5 MB decoded). */
+export const MAX_PHOTO_DATA_LENGTH = 6_000_000;
+
+/** Matches a non-empty standard base64-encoded string. */
+const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
 /** Zod schema validating incoming rental listing payloads for full evaluation. */
-export const EvaluateRequestSchema = z.object({
-  /** Optional source listing URL (when provided, must be a valid HTTP/HTTPS URL). */
-  listingUrl: z
-    .string()
-    .trim()
-    .refine((url) => url === '' || isValidHttpUrl(url), {
-      message: 'Listing URL must use HTTP or HTTPS protocol',
-    })
-    .nullish(),
-  /** Monthly rent price in USD. */
-  rent: z
-    .number()
-    .positive('Rent must be greater than 0')
-    .finite('Rent must be a finite number')
-    .max(MAX_AMOUNT, 'Rent must not exceed $1,000,000'),
-  /** Space / bedroom category. */
-  bedrooms: z.enum(BEDROOM_VALUES, {
-    message: 'Bedrooms must be one of: room, studio, 1, 2, 3, 4+',
-  }),
-  /** Freeform address or location string. */
-  location: z.string().trim().min(1, 'Location is required'),
-  /** Landlord or property management name. */
-  landlord: z.string().trim().max(120, 'Landlord name must not exceed 120 characters').nullish(),
-  /** Method of payment requested by lister (used in downstream scoring and duplicate search). */
-  payment: z
-    .union([z.literal(''), z.enum(PAYMENT_VALUES)])
-    .transform((val) => (val === '' ? null : val))
-    .nullish(),
-  /** Requested security deposit in USD. */
-  securityDeposit: z
-    .number()
-    .min(0, 'Security deposit must be non-negative')
-    .finite()
-    .max(MAX_AMOUNT, 'Security deposit must not exceed $1,000,000')
-    .nullish(),
-  /** Requested application screening fee in USD. */
-  applicationFee: z
-    .number()
-    .min(0, 'Application fee must be non-negative')
-    .finite()
-    .max(MAX_AMOUNT, 'Application fee must not exceed $1,000,000')
-    .nullish(),
-  /** Contact phone number string. */
-  contactPhone: z.string().trim().nullish(),
-  /** Listing description text. */
-  description: z.string().trim().max(5000, 'Description must not exceed 5000 characters').nullish(),
-});
+export const EvaluateRequestSchema = z
+  .object({
+    /** Optional source listing URL (when provided, must be a valid HTTP/HTTPS URL). */
+    listingUrl: z
+      .string()
+      .trim()
+      .refine((url) => url === '' || isValidHttpUrl(url), {
+        message: 'Listing URL must use HTTP or HTTPS protocol',
+      })
+      .nullish(),
+    /** Monthly rent price in USD. */
+    rent: z
+      .number()
+      .positive('Rent must be greater than 0')
+      .finite('Rent must be a finite number')
+      .max(MAX_AMOUNT, 'Rent must not exceed $1,000,000'),
+    /** Space / bedroom category. */
+    bedrooms: z.enum(BEDROOM_VALUES, {
+      message: 'Bedrooms must be one of: room, studio, 1, 2, 3, 4+',
+    }),
+    /** Freeform address or location string. */
+    location: z.string().trim().min(1, 'Location is required'),
+    /** Landlord or property management name. */
+    landlord: z.string().trim().max(120, 'Landlord name must not exceed 120 characters').nullish(),
+    /** Method of payment requested by lister (used in downstream scoring and duplicate search). */
+    payment: z
+      .union([z.literal(''), z.enum(PAYMENT_VALUES)])
+      .transform((val) => (val === '' ? null : val))
+      .nullish(),
+    /** Requested security deposit in USD. */
+    securityDeposit: z
+      .number()
+      .min(0, 'Security deposit must be non-negative')
+      .finite()
+      .max(MAX_AMOUNT, 'Security deposit must not exceed $1,000,000')
+      .nullish(),
+    /** Requested application screening fee in USD. */
+    applicationFee: z
+      .number()
+      .min(0, 'Application fee must be non-negative')
+      .finite()
+      .max(MAX_AMOUNT, 'Application fee must not exceed $1,000,000')
+      .nullish(),
+    /** Contact phone number string. */
+    contactPhone: z.string().trim().nullish(),
+    /** Listing description text. */
+    description: z
+      .string()
+      .trim()
+      .max(5000, 'Description must not exceed 5000 characters')
+      .nullish(),
+    /** Optional listing photo URLs (when provided, each must be a valid HTTP/HTTPS URL). */
+    photos: z
+      .array(
+        z.string().trim().refine(isValidHttpUrl, {
+          message: 'Photo URL must use HTTP or HTTPS protocol',
+        }),
+      )
+      .max(MAX_PHOTOS, `Photos must not exceed ${MAX_PHOTOS} URLs`)
+      .nullish(),
+    /** Optional base64-encoded uploaded photo contents (up to MAX_PHOTOS). */
+    photoData: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, 'Photo data must not be empty')
+          .max(MAX_PHOTO_DATA_LENGTH, 'Encoded photo exceeds maximum allowed size')
+          .regex(BASE64_PATTERN, 'Photo data must be valid base64'),
+      )
+      .max(MAX_PHOTOS, `Photo data must not exceed ${MAX_PHOTOS} images`)
+      .nullish(),
+  })
+  .refine((data) => (data.photos?.length ?? 0) + (data.photoData?.length ?? 0) <= MAX_PHOTOS, {
+    message: `Total photos and photoData must not exceed ${MAX_PHOTOS} images`,
+    path: ['photos'],
+  });
 
 /** Input type derived from EvaluateRequestSchema. */
 export type EvaluateRequest = z.infer<typeof EvaluateRequestSchema>;

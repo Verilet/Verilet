@@ -66,13 +66,18 @@ export const ListingSearchInputSchema = z
       .transform((address) => address || null),
     /** Listing photo URLs. */
     photos: z.array(httpUrl()).default([]),
+    /** Base64-encoded uploaded listing photo contents. */
+    photoData: z.array(z.string().trim().min(1)).default([]),
     /** The listing's own URL, never returned as a match. */
     excludeUrl: httpUrl().nullish(),
   })
-  .refine((input) => input.address !== null || input.photos.length > 0, {
-    message: 'An address or at least one photo is required',
-    path: ['address'],
-  });
+  .refine(
+    (input) => input.address !== null || input.photos.length > 0 || input.photoData.length > 0,
+    {
+      message: 'An address or at least one photo is required',
+      path: ['address'],
+    },
+  );
 
 /** Input accepted by findListingCopies (photos may be omitted). */
 export type ListingSearchInput = z.input<typeof ListingSearchInputSchema>;
@@ -373,23 +378,33 @@ function searchByAddress(address: string): Promise<SearchHit[] | null> {
 }
 
 /**
- * Runs a reverse image search on the photos with Google Cloud Vision web detection.
+ * Runs a reverse image search on photo URLs and/or base64 photo contents with Google Cloud Vision web detection.
  *
- * @param photos Photo URLs; at most MAX_PHOTOS are sent.
+ * @param photos Photo URLs.
+ * @param photoData Base64-encoded photo contents.
  * @return Pages containing matching images, or null if the search failed.
  */
-function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | null> {
+function searchByPhotos(
+  photos: readonly string[],
+  photoData: readonly string[] = [],
+): Promise<SearchHit[] | null> {
+  const requests = [
+    ...photos.map((imageUri) => ({
+      image: { source: { imageUri } },
+      features: [{ type: 'WEB_DETECTION' }],
+    })),
+    ...photoData.map((content) => ({
+      image: { content },
+      features: [{ type: 'WEB_DETECTION' }],
+    })),
+  ].slice(0, MAX_PHOTOS);
+
   return runApiRequest(
     process.env.GOOGLE_VISION_API_KEY?.trim(),
     (apiKey) => ({
       url: VISION_ANNOTATE_URL,
       headers: { 'X-Goog-Api-Key': apiKey },
-      body: {
-        requests: photos.slice(0, MAX_PHOTOS).map((imageUri) => ({
-          image: { source: { imageUri } },
-          features: [{ type: 'WEB_DETECTION' }],
-        })),
-      },
+      body: { requests },
     }),
     readVisionHits,
     SEARCH_TIMEOUT_MS,
@@ -406,7 +421,7 @@ function searchByPhotos(photos: readonly string[]): Promise<SearchHit[] | null> 
  * @throws ZodError if the input is invalid.
  */
 export async function findListingCopies(input: ListingSearchInput): Promise<ListingSearchResult> {
-  const { address, photos, excludeUrl } = ListingSearchInputSchema.parse(input);
+  const { address, photos, photoData, excludeUrl } = ListingSearchInputSchema.parse(input);
   const parsedExcludeUrl = excludeUrl ? parseHttpUrl(excludeUrl) : null;
   const excludeKey = parsedExcludeUrl ? normalizeUrl(parsedExcludeUrl) : null;
 
@@ -445,8 +460,8 @@ export async function findListingCopies(input: ListingSearchInput): Promise<List
     }
   }
 
-  if (photos.length > 0 && collected.size < MAX_MATCHES) {
-    const photoHits = await searchByPhotos(photos);
+  if ((photos.length > 0 || photoData.length > 0) && collected.size < MAX_MATCHES) {
+    const photoHits = await searchByPhotos(photos, photoData);
     if (photoHits) {
       addHits(photoHits, 'photo');
     } else {
@@ -465,10 +480,13 @@ export async function findListingCopies(input: ListingSearchInput): Promise<List
 
 /** Shape of an evaluation request accepted by {@link listingSearch}. */
 const OrchestratedSearchInputSchema = z.object({
+  listingUrl: z.string().trim().nullish(),
   location: z.string().trim().min(1),
   rent: z.number().positive().finite(),
   bedrooms: z.enum(['room', 'studio', '1', '2', '3', '4+']),
   contactPhone: z.string().trim().nullish(),
+  photos: z.array(httpUrl()).max(MAX_PHOTOS).nullish(),
+  photoData: z.array(z.string().trim().min(1)).max(MAX_PHOTOS).nullish(),
 });
 
 /**
@@ -490,9 +508,12 @@ export async function listingSearch(input?: unknown): Promise<ListingSearchResul
     };
   }
 
+  const parsedExcludeUrl = httpUrl().safeParse(parsed.data.listingUrl);
   const searchResult = await findListingCopies({
     address: parsed.data.location,
-    photos: [],
+    photos: parsed.data.photos ?? [],
+    photoData: parsed.data.photoData ?? [],
+    ...(parsedExcludeUrl.success ? { excludeUrl: parsedExcludeUrl.data } : {}),
   });
   const { checkListingCopies } = await import('./listingCompare.service.js');
   return checkListingCopies(

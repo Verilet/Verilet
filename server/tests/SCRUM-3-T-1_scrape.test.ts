@@ -8,43 +8,35 @@ describe('SCRUM-3-T-1 Scrape Endpoint', () => {
   });
 
   // Criterion 1
-  it('SCRUM-3-T-1 rejects non-HTTP or empty URL with 400', async () => {
-    // Missing URL in body
-    const resMissing = await request(app).post('/api/scrape').send({});
-    expect(resMissing.status).toBe(400);
-    expect(resMissing.body).toEqual({ error: 'Invalid listing URL' });
+  it('[Criterion 1] rejects non-HTTP or empty URL with 400', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const rejectedBodies = [
+      {}, // Missing URL
+      { url: '' }, // Empty string
+      { url: '   ' }, // Whitespace only
+      { url: 42 }, // Not a string
+      { url: 'not-a-url' }, // Malformed
+      { url: 'ftp://bad' }, // Non-HTTP protocol
+      { url: 'http://localhost:5000/internal' }, // SSRF: localhost
+      { url: 'http://127.0.0.1:8080/secrets' }, // SSRF: loopback
+    ];
 
-    // Empty string URL
-    const resEmpty = await request(app).post('/api/scrape').send({ url: '' });
-    expect(resEmpty.status).toBe(400);
-    expect(resEmpty.body).toEqual({ error: 'Invalid listing URL' });
-
-    // Malformed string (not a URL)
-    const resBad = await request(app).post('/api/scrape').send({ url: 'not-a-url' });
-    expect(resBad.status).toBe(400);
-    expect(resBad.body).toEqual({ error: 'Invalid listing URL' });
-
-    // Non-HTTP protocol
-    const resFtp = await request(app).post('/api/scrape').send({ url: 'ftp://bad' });
-    expect(resFtp.status).toBe(400);
-    expect(resFtp.body).toEqual({ error: 'Invalid listing URL' });
-
-    // SSRF / Loopback blocking
-    const resLocalhost = await request(app)
-      .post('/api/scrape')
-      .send({ url: 'http://localhost:5000/internal' });
-    expect(resLocalhost.status).toBe(400);
-    expect(resLocalhost.body).toEqual({ error: 'Invalid listing URL' });
-
-    const resLoopback = await request(app)
-      .post('/api/scrape')
-      .send({ url: 'http://127.0.0.1:8080/secrets' });
-    expect(resLoopback.status).toBe(400);
-    expect(resLoopback.body).toEqual({ error: 'Invalid listing URL' });
+    for (const body of rejectedBodies) {
+      const res = await request(app).post('/api/scrape').send(body);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        success: false,
+        error: 'Validation failed',
+        details: expect.objectContaining({
+          url: expect.objectContaining({ _errors: ['Invalid listing URL'] }),
+        }),
+      });
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   // Criterion 2
-  it('SCRUM-3-T-1 extracts Schema.org JSON-LD property details', async () => {
+  it('[Criterion 2] extracts Schema.org JSON-LD property details', async () => {
     const mockJsonLdHtml = `
       <!DOCTYPE html>
       <html>
@@ -103,7 +95,7 @@ describe('SCRUM-3-T-1 Scrape Endpoint', () => {
   });
 
   // Criterion 3
-  it('SCRUM-3-T-1 falls back to OpenGraph meta tags when JSON-LD is absent', async () => {
+  it('[Criterion 3] falls back to OpenGraph meta tags when JSON-LD is absent', async () => {
     const mockOpenGraphHtml = `
       <!DOCTYPE html>
       <html>
@@ -141,7 +133,7 @@ describe('SCRUM-3-T-1 Scrape Endpoint', () => {
   });
 
   // Criterion 4
-  it('SCRUM-3-T-1 catches timeouts and HTTP error codes gracefully', async () => {
+  it('[Criterion 4] catches timeouts and HTTP error codes gracefully', async () => {
     // Test simulated 5000ms timeout / network drop
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
       new Error('The operation was aborted due to timeout'),
@@ -197,7 +189,7 @@ describe('SCRUM-3-T-1 Scrape Endpoint', () => {
   });
 
   // Criterion 5
-  it('SCRUM-3-T-1 server remains healthy and serves requests after failed scrape', async () => {
+  it('[Criterion 5] server remains healthy and serves requests after failed scrape', async () => {
     // Failure on network error
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Connection reset by peer'));
 

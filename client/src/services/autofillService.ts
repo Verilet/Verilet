@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { postJson } from '../lib/api';
 
+/** Maximum number of scraped photo URLs forwarded for reverse image search. */
+const MAX_SCRAPED_PHOTOS = 5;
+
 /** Listing fields that can be populated into the submission form from an external listing URL. */
 export const listingAutofillSchema = z.object({
   /** Monthly rent formatted as a string for form input, or undefined if not found. */
@@ -9,6 +12,8 @@ export const listingAutofillSchema = z.object({
   location: z.string().optional(),
   /** Combined title and description text extracted from the rental posting. */
   description: z.string().optional(),
+  /** Scraped HTTP/HTTPS photo URLs extracted from the listing page. */
+  photos: z.array(z.string()).optional(),
 });
 
 /** Form-compatible listing attributes extracted by the autofill service. */
@@ -64,10 +69,21 @@ export const autofillListing: AutofillListing = async (
     return {};
   }
 
-  const { title, rent, address, description } = parsed.data;
+  const { title, rent, address, description, photos } = parsed.data;
 
   const normalizedRent = rent !== null && rent !== undefined ? String(rent) : undefined;
   const normalizedLocation = address?.trim() || undefined;
+  const normalizedPhotos = (photos ?? [])
+    .map((photo) => photo.trim())
+    .filter((photo) => {
+      try {
+        const url = new URL(photo);
+        return url.protocol === 'http:' || url.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    })
+    .slice(0, MAX_SCRAPED_PHOTOS);
 
   const trimmedTitle = title?.trim() || '';
   const trimmedDesc = description?.trim() || '';
@@ -85,5 +101,6 @@ export const autofillListing: AutofillListing = async (
     rent: normalizedRent,
     location: normalizedLocation,
     description: combinedDescription,
+    ...(normalizedPhotos.length > 0 ? { photos: normalizedPhotos } : {}),
   });
 };

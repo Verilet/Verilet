@@ -92,6 +92,10 @@ export function extractZip(location: string): string | undefined {
   if (zipAfterState) {
     return zipAfterState[1];
   }
+  const zipBeforeState = location.match(/\b(\d{5})(?:-\d{4})?\s*,?\s*(?:[A-Z]{2}|California)\b/i);
+  if (zipBeforeState) {
+    return zipBeforeState[1];
+  }
   const trailingZip = location.match(/\b(\d{5})(?:-\d{4})?\b\s*$/);
   if (trailingZip) {
     return trailingZip[1];

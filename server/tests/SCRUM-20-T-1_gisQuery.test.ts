@@ -138,6 +138,96 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
     expect(normalizeAddress('100 Street Road')).toBe('100 STREET RD');
   });
 
+  // Criterion 2:
+  // Unit designators between street and city preserve the city, state, and ZIP.
+  it('[Criterion 2] preserves city, state, and ZIP when unit precedes them', () => {
+    expect(normalizeAddress('530 High St, Apt 2, Santa Cruz, CA 95060')).toBe(
+      '530 HIGH ST, SANTA CRUZ, CA 95060',
+    );
+    expect(normalizeAddress('530 High St, #2, Santa Cruz, CA')).toBe('530 HIGH ST, SANTA CRUZ, CA');
+  });
+
+  it('[Criterion 1] parses street, city, state, and ZIP even when commas are omitted', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          features: [
+            {
+              attributes: {
+                APN: '001-141-35',
+                SITEADD: '530 HIGH ST',
+                SITCITY: 'SANTA CRUZ',
+                SITZIP: '95060-2643',
+                ASRUSECD: '020',
+                USECDDESC: '020-SINGLE RESIDENCE',
+              },
+            },
+          ],
+        }),
+      ),
+    );
+
+    const result = await evaluateGisQuery({ address: '530 High Street Santa Cruz CA 95060' });
+    const requestedUrl = new URL(String(fetchSpy.mock.calls[0]?.[0]));
+    expect(requestedUrl.searchParams.get('where')).toBe(
+      "(SITEADD = '530 HIGH ST' OR SITEADD LIKE '530 HIGH ST %') AND SITZIP LIKE '95060%'",
+    );
+    expect(result.success && result.data.status).toBe('compliant');
+
+    const zipBeforeState = await evaluateGisQuery({
+      address: '530 High St Santa Cruz 95060 CA',
+    });
+    const zipBeforeStateUrl = new URL(String(fetchSpy.mock.calls[1]?.[0]));
+    expect(zipBeforeStateUrl.searchParams.get('where')).toBe(
+      "(SITEADD = '530 HIGH ST' OR SITEADD LIKE '530 HIGH ST %') AND SITZIP LIKE '95060%'",
+    );
+    expect(zipBeforeState.success && zipBeforeState.data.status).toBe('compliant');
+  });
+
+  // Criterion 4:
+  // City-only and out-of-county addresses are skipped instead of flagging UNVERIFIED_ADDRESS.
+  it('[Criterion 4] returns skipped for city-only addresses without a street number', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const result = await evaluateGisQuery({ address: 'Santa Cruz, CA' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: true,
+      data: {
+        status: 'skipped',
+        flag: null,
+        message: 'Address does not include a street number; check skipped',
+        parcel: null,
+      },
+    });
+  });
+
+  it('[Criterion 4] returns skipped for out-of-county addresses (e.g. San Jose)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const result = await evaluateGisQuery({ address: '123 Main St, San Jose, CA 95112' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: true,
+      data: {
+        status: 'skipped',
+        flag: null,
+        message: 'Address is outside Santa Cruz County; county GIS check skipped',
+        parcel: null,
+      },
+    });
+
+    const noCommaNoZip = await evaluateGisQuery({ address: '123 Main St San Jose CA' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(noCommaNoZip).toEqual({
+      success: true,
+      data: {
+        status: 'skipped',
+        flag: null,
+        message: 'Address is outside Santa Cruz County; county GIS check skipped',
+        parcel: null,
+      },
+    });
+  });
+
   // Requirement 2:
   // Zod schema accepts valid address payloads.
   it('[Requirement 2] schema accepts string addresses', () => {
@@ -312,21 +402,23 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
   // Queries real Santa Cruz County ArcGIS field names (SITCITY, SITZIP, ASRUSECD)
   // and strips city/state suffix from the SITEADD LIKE clause.
   it('[Criterion 1] queries real ArcGIS fields and street-only SITEADD', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({
-        features: [
-          {
-            attributes: {
-              APN: '001-141-35',
-              SITEADD: '530 HIGH ST',
-              SITCITY: 'SANTA CRUZ',
-              SITZIP: '95060-2643',
-              ASRUSECD: '020',
-              USECDDESC: '020-SINGLE RESIDENCE',
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          features: [
+            {
+              attributes: {
+                APN: '001-141-35',
+                SITEADD: '530 HIGH ST',
+                SITCITY: 'SANTA CRUZ',
+                SITZIP: '95060-2643',
+                ASRUSECD: '020',
+                USECDDESC: '020-SINGLE RESIDENCE',
+              },
             },
-          },
-        ],
-      }),
+          ],
+        }),
+      ),
     );
 
     const result = await evaluateGisQuery({
@@ -337,7 +429,9 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
     expect(requestedUrl.searchParams.get('outFields')).toBe(
       'APN,SITEADD,SITCITY,SITZIP,ASRUSECD,USECDDESC',
     );
-    expect(requestedUrl.searchParams.get('where')).toBe("SITEADD LIKE '%530 HIGH ST%'");
+    expect(requestedUrl.searchParams.get('where')).toBe(
+      "(SITEADD = '530 HIGH ST' OR SITEADD LIKE '530 HIGH ST %') AND SITCITY = 'SANTA CRUZ'",
+    );
     expect(result).toEqual({
       success: true,
       data: {

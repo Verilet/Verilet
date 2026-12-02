@@ -183,6 +183,32 @@ export function scoreListing(input: ListingInput): ScoreListingResult {
 
 export type CheckListing = (input: ListingInput) => Promise<ScanResult>;
 
+const MAX_VISION_PHOTOS = 5;
+
+/**
+ * Encodes up to MAX_VISION_PHOTOS uploaded image files as base64 strings for reverse image search.
+ *
+ * @param files User-selected image files.
+ * @returns Non-empty base64-encoded image payloads.
+ */
+async function encodePhotosToBase64(files: readonly File[]): Promise<string[]> {
+  const encoded: string[] = [];
+  for (const file of files.slice(0, MAX_VISION_PHOTOS)) {
+    const buffer = await file.arrayBuffer();
+    if (buffer.byteLength === 0) {
+      continue;
+    }
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    encoded.push(btoa(binary));
+  }
+  return encoded;
+}
+
 /**
  * Submits a validated listing to the backend `POST /api/evaluate` endpoint and normalizes
  * the Zod-validated scoring response into a `ScanResult`.
@@ -192,6 +218,10 @@ export type CheckListing = (input: ListingInput) => Promise<ScanResult>;
  * @throws {Error} When the HTTP request fails, times out, or returns an invalid payload.
  */
 export const checkListing: CheckListing = async (input) => {
+  const photoData = input.photos.length > 0 ? await encodePhotosToBase64(input.photos) : [];
+  const remainingSlots = Math.max(0, MAX_VISION_PHOTOS - photoData.length);
+  const photoUrls =
+    input.photoUrls && remainingSlots > 0 ? input.photoUrls.slice(0, remainingSlots) : [];
   const payload = {
     listingUrl: input.listingUrl,
     rent: input.rent,
@@ -203,6 +233,8 @@ export const checkListing: CheckListing = async (input) => {
     applicationFee: input.applicationFee,
     contactPhone: input.contactPhone,
     description: input.description,
+    ...(photoUrls.length > 0 ? { photos: photoUrls } : {}),
+    ...(photoData.length > 0 ? { photoData } : {}),
   };
 
   const parsed = await postJson('/api/evaluate', payload, evaluateResponseSchema);

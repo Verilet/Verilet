@@ -102,18 +102,156 @@ function stripHashUnit(address: string): string {
   return address.replace(/,?\s+#\s*\S+.*$/i, '').trim();
 }
 
+/** Santa Cruz County 5-digit ZIP codes. */
+const SANTA_CRUZ_ZIPS = new Set([
+  '95001',
+  '95003',
+  '95005',
+  '95006',
+  '95007',
+  '95010',
+  '95017',
+  '95018',
+  '95019',
+  '95033',
+  '95041',
+  '95060',
+  '95061',
+  '95062',
+  '95063',
+  '95064',
+  '95065',
+  '95066',
+  '95067',
+  '95073',
+  '95076',
+  '95077',
+]);
+
+/** Santa Cruz County cities and unincorporated communities. */
+const SANTA_CRUZ_CITIES = new Set([
+  'SANTA CRUZ',
+  'CAPITOLA',
+  'SOQUEL',
+  'APTOS',
+  'WATSONVILLE',
+  'SCOTTS VALLEY',
+  'FELTON',
+  'BEN LOMOND',
+  'BOULDER CREEK',
+  'BROOKDALE',
+  'DAVENPORT',
+  'FREEDOM',
+  'LA SELVA BEACH',
+  'MOUNT HERMON',
+  'CORRALITOS',
+  'BONNY DOON',
+  'PAJARO',
+  'ROYAL OAKS',
+]);
+
+/** Matches a standalone unit-only comma segment (e.g. "Apt 2", "#12"). */
+const UNIT_ONLY_SEGMENT_RE = /^(?:APT\.?|APARTMENT|UNIT|STE\.?|SUITE|#)\s*\S+.*$/i;
+
+/** Parsed street, city, and 5-digit ZIP extracted from a normalized address. */
+interface ParsedAddressParts {
+  street: string;
+  city: string | null;
+  zip: string | null;
+}
+
 /**
- * Builds the ArcGIS query URL for a normalized address.
+ * Splits a normalized address into street, optional city, and optional 5-digit ZIP.
  *
- * @param normalizedAddress Normalized address to query.
+ * @param normalizedAddress Uppercase normalized address string.
+ * @return Parsed address components.
+ */
+function parseAddressParts(normalizedAddress: string): ParsedAddressParts {
+  const segments = normalizedAddress
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  let street = segments[0] ?? '';
+  const zipMatch = normalizedAddress.match(/\b(\d{5})(?:-\d{4})?\b/);
+  const zip = zipMatch ? zipMatch[1] : null;
+
+  let city: string | null = null;
+  if (segments.length >= 2) {
+    // Strip trailing state/ZIP tokens if someone wrote "Santa Cruz CA 95060" without a second comma.
+    const candidate = segments[1]
+      .replace(/\s+(?:CA|CALIFORNIA)\b.*$/i, '')
+      .replace(/\s+\d{5}(?:-\d{4})?$/, '')
+      .trim();
+    if (candidate && !/^(?:CA|CALIFORNIA|\d{5})$/i.test(candidate)) {
+      city = candidate;
+    }
+  } else if (street) {
+    // Handle comma-less addresses like "530 High St Santa Cruz CA 95060" or "530 High St Santa Cruz 95060 CA".
+    let stripped = street;
+    let strippedLocality = false;
+    while (/\s+(?:CA|CALIFORNIA|\d{5}(?:-\d{4})?)$/.test(stripped)) {
+      stripped = stripped.replace(/\s+(?:CA|CALIFORNIA|\d{5}(?:-\d{4})?)$/, '').trim();
+      strippedLocality = true;
+    }
+    for (const scCity of SANTA_CRUZ_CITIES) {
+      if (stripped.endsWith(` ${scCity}`)) {
+        city = scCity;
+        stripped = stripped.slice(0, -scCity.length).trim();
+        break;
+      }
+    }
+    // If state/ZIP was stripped and the remaining text has words after a street suffix, treat those as the city.
+    if (!city && strippedLocality) {
+      const suffixMatch = stripped.match(
+        /^(.+?\b(?:ST|AVE|RD|DR|BLVD|LN|CT|PL|WAY|CIR|TER|TRL|PKWY|HWY|ALY|STREET|AVENUE|ROAD|DRIVE|BOULEVARD|LANE|COURT|PLACE|CIRCLE|TERRACE|TRAIL|PARKWAY|HIGHWAY|ALLEY))\s+([A-Z][A-Z\s]+)$/,
+      );
+      if (suffixMatch) {
+        stripped = suffixMatch[1].trim();
+        city = suffixMatch[2].trim();
+      }
+    }
+    street = abbreviateStreetSuffix(stripped);
+  }
+
+  return { street, city, zip };
+}
+
+/**
+ * Checks whether a parsed address is within Santa Cruz County when city or ZIP is provided.
+ * Addresses without city or ZIP are assumed to be local candidates and queried normally.
+ *
+ * @param parts Parsed address components.
+ * @return True if in Santa Cruz County or no locality was given; false if clearly out-of-county.
+ */
+function isSantaCruzCountyCandidate(parts: ParsedAddressParts): boolean {
+  if (parts.zip) {
+    return SANTA_CRUZ_ZIPS.has(parts.zip);
+  }
+  if (parts.city) {
+    return SANTA_CRUZ_CITIES.has(parts.city);
+  }
+  return true;
+}
+
+/**
+ * Builds the ArcGIS query URL for parsed address components.
+ * Uses exact/prefix street matching instead of `%...%` substring wildcards so partial
+ * inputs like "130 m" do not match unrelated parcels.
+ *
+ * @param parts Parsed address components.
  * @return Fully constructed ArcGIS query URL.
  */
-function buildQueryUrl(normalizedAddress: string): string {
-  // County GIS stores only the street portion in SITEADD (city/state/zip live in SITEADD2/SITCITY/SITZIP).
-  const streetAddress = normalizedAddress.split(',')[0].trim();
-  const escapedAddress = streetAddress.replace(/'/g, "''");
+function buildQueryUrl(parts: ParsedAddressParts): string {
+  const escapedStreet = parts.street.replace(/'/g, "''");
+  const clauses = [`(SITEADD = '${escapedStreet}' OR SITEADD LIKE '${escapedStreet} %')`];
+  if (parts.zip) {
+    clauses.push(`SITZIP LIKE '${parts.zip}%'`);
+  } else if (parts.city) {
+    const escapedCity = parts.city.replace(/'/g, "''");
+    clauses.push(`SITCITY = '${escapedCity}'`);
+  }
   const params = new URLSearchParams({
-    where: `SITEADD LIKE '%${escapedAddress}%'`,
+    where: clauses.join(' AND '),
     outFields: 'APN,SITEADD,SITCITY,SITZIP,ASRUSECD,USECDDESC',
     returnGeometry: 'false',
     f: 'json',
@@ -173,15 +311,19 @@ function abbreviateStreetSuffix(streetSegment: string): string {
  * @return Uppercase normalized parcel-searchable address.
  */
 export function normalizeAddress(address: string): string {
-  const cleaned = stripHashUnit(stripUnitDesignator(address))
-    .trim()
-    .replace(/\s*,\s*/g, ', ')
-    .replace(/\s+/g, ' ')
-    .toUpperCase();
-  const [streetSegment, ...restSegments] = cleaned.split(', ');
-  const normalizedStreet = abbreviateStreetSuffix(streetSegment);
-  return restSegments.length > 0
-    ? `${normalizedStreet}, ${restSegments.join(', ')}`
+  const segments = address
+    .split(',')
+    .map((segment) => segment.replace(/\s+/g, ' ').trim())
+    .filter((segment) => segment.length > 0 && !UNIT_ONLY_SEGMENT_RE.test(segment));
+  if (segments.length === 0) {
+    return '';
+  }
+  const [rawStreet, ...restSegments] = segments;
+  const cleanedStreet = stripHashUnit(stripUnitDesignator(rawStreet)).toUpperCase();
+  const normalizedStreet = abbreviateStreetSuffix(cleanedStreet);
+  const restNormalized = restSegments.map((segment) => segment.toUpperCase());
+  return restNormalized.length > 0
+    ? `${normalizedStreet}, ${restNormalized.join(', ')}`
     : normalizedStreet;
 }
 
@@ -232,7 +374,30 @@ export async function evaluateGisQuery(input?: GisQueryInput | null): Promise<Gi
     return SKIPPED_RESULT;
   }
   const normalizedAddress = normalizeAddress(address);
-  const queryUrl = buildQueryUrl(normalizedAddress);
+  const parts = parseAddressParts(normalizedAddress);
+  if (!/^\d+\b/.test(parts.street)) {
+    return {
+      success: true,
+      data: {
+        status: 'skipped',
+        flag: null,
+        message: 'Address does not include a street number; check skipped',
+        parcel: null,
+      },
+    };
+  }
+  if (!isSantaCruzCountyCandidate(parts)) {
+    return {
+      success: true,
+      data: {
+        status: 'skipped',
+        flag: null,
+        message: 'Address is outside Santa Cruz County; county GIS check skipped',
+        parcel: null,
+      },
+    };
+  }
+  const queryUrl = buildQueryUrl(parts);
   try {
     const response = await fetch(queryUrl, {
       signal: AbortSignal.timeout(5000),

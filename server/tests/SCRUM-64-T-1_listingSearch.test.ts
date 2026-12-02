@@ -3,9 +3,11 @@ import { ZodError } from 'zod';
 import {
   BLOCKED_SITES,
   findListingCopies,
+  listingSearch,
   MAX_MATCHES,
   SEARCH_TIMEOUT_MS,
 } from '../src/services/listingSearch.service.js';
+import { EvaluateRequestSchema } from '../src/schemas/evaluate.schema.js';
 
 const FIRECRAWL_URL = 'https://api.firecrawl.dev/v2/search';
 const VISION_URL = 'https://vision.googleapis.com/v1/images:annotate';
@@ -333,5 +335,131 @@ describe('SCRUM-64-T-1: findListingCopies address and photo search', () => {
     expect(result.matches).toEqual([
       { url: zumper, site: 'zumper.com', title: 'Ocean St rentals', matchedBy: ['photo'] },
     ]);
+  });
+
+  it('runs the photo search when listingSearch receives photos from an evaluation request', async () => {
+    const zumper = 'https://www.zumper.com/apartment-rentals/99';
+    const fetchMock = mockFetch({
+      firecrawl: () => jsonResponse(firecrawlBody([])),
+      vision: () => jsonResponse(visionBody([page(zumper, 'Ocean St 2BR')])),
+    });
+
+    const result = await listingSearch({
+      location: ADDRESS,
+      rent: 2400,
+      bedrooms: '2',
+      photos: [photo(1)],
+      listingUrl: 'https://sfbay.craigslist.org/scz/apa/d/santa-cruz/12345.html',
+    });
+
+    expect(callsTo(fetchMock, VISION_URL)).toHaveLength(1);
+    expect(result.matches).toEqual([
+      {
+        url: zumper,
+        site: 'zumper.com',
+        title: 'Ocean St 2BR',
+        matchedBy: ['photo'],
+        rent: null,
+      },
+    ]);
+  });
+
+  it('accepts optional HTTP/HTTPS photos in EvaluateRequestSchema and rejects non-HTTP photo URLs', () => {
+    const valid = EvaluateRequestSchema.safeParse({
+      rent: 2400,
+      bedrooms: '2',
+      location: ADDRESS,
+      photos: [photo(1)],
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.photos).toEqual([photo(1)]);
+    }
+
+    const invalid = EvaluateRequestSchema.safeParse({
+      rent: 2400,
+      bedrooms: '2',
+      location: ADDRESS,
+      photos: ['ftp://example.com/photo.jpg'],
+    });
+    expect(invalid.success).toBe(false);
+
+    const tooMany = EvaluateRequestSchema.safeParse({
+      rent: 2400,
+      bedrooms: '2',
+      location: ADDRESS,
+      photos: [1, 2, 3, 4, 5, 6].map(photo),
+    });
+    expect(tooMany.success).toBe(false);
+  });
+
+  it('runs the photo search with base64 content when listingSearch receives photoData', async () => {
+    const zumper = 'https://www.zumper.com/apartment-rentals/101';
+    const fetchMock = mockFetch({
+      firecrawl: () => jsonResponse(firecrawlBody([])),
+      vision: () => jsonResponse(visionBody([page(zumper, 'Uploaded Photo Match')])),
+    });
+
+    const result = await listingSearch({
+      location: ADDRESS,
+      rent: 2400,
+      bedrooms: '2',
+      photoData: ['aW1n'],
+    });
+
+    const visionCalls = callsTo(fetchMock, VISION_URL);
+    expect(visionCalls).toHaveLength(1);
+    const body = JSON.parse(String(visionCalls[0][1]?.body)) as {
+      requests: Array<{ image: { content?: string; source?: { imageUri?: string } } }>;
+    };
+    expect(body.requests).toHaveLength(1);
+    expect(body.requests[0].image).toEqual({ content: 'aW1n' });
+    expect(result.matches).toEqual([
+      {
+        url: zumper,
+        site: 'zumper.com',
+        title: 'Uploaded Photo Match',
+        matchedBy: ['photo'],
+        rent: null,
+      },
+    ]);
+  });
+
+  it('accepts optional photoData in EvaluateRequestSchema up to MAX_PHOTOS', () => {
+    const valid = EvaluateRequestSchema.safeParse({
+      rent: 2400,
+      bedrooms: '2',
+      location: ADDRESS,
+      photoData: ['aW1n'],
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.photoData).toEqual(['aW1n']);
+    }
+
+    const tooMany = EvaluateRequestSchema.safeParse({
+      rent: 2400,
+      bedrooms: '2',
+      location: ADDRESS,
+      photoData: ['YQ==', 'YQ==', 'YQ==', 'YQ==', 'YQ==', 'YQ=='],
+    });
+    expect(tooMany.success).toBe(false);
+
+    const badBase64 = EvaluateRequestSchema.safeParse({
+      rent: 2400,
+      bedrooms: '2',
+      location: ADDRESS,
+      photoData: ['not-valid-base64!'],
+    });
+    expect(badBase64.success).toBe(false);
+
+    const combinedTooMany = EvaluateRequestSchema.safeParse({
+      rent: 2400,
+      bedrooms: '2',
+      location: ADDRESS,
+      photos: [photo(1), photo(2), photo(3)],
+      photoData: ['YQ==', 'YQ==', 'YQ=='],
+    });
+    expect(combinedTooMany.success).toBe(false);
   });
 });

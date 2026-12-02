@@ -7,6 +7,7 @@ import type {
   WorkerFailureFallback,
 } from '../schemas/evaluate.schema.js';
 import { isP2pPaymentMethod } from './paymentFlags.service.js';
+import { LISTING_SEARCH_SOURCES } from './listingSearch.service.js';
 
 export type { CheckResult, CheckStatus, RiskRating, ScoreResult };
 
@@ -74,7 +75,7 @@ const RENT_SEVERE_PERCENT_THRESHOLD = 50;
 const RENT_MODERATE_PERCENT_THRESHOLD = 75;
 
 /** Number of cross-platform duplicate search providers ('address' and 'photo'). */
-const LISTING_SEARCH_SOURCE_COUNT = 2;
+const LISTING_SEARCH_SOURCE_COUNT = LISTING_SEARCH_SOURCES.length;
 
 /** Standard explanation returned when fewer than the minimum required checks could be evaluated. */
 export const INSUFFICIENT_DATA_SUMMARY =
@@ -275,7 +276,7 @@ function normalizePrice(price: RawChecks['price']): CheckResult {
     );
   }
 
-  if (percent <= RENT_MODERATE_PERCENT_THRESHOLD) {
+  if (price.status === 'warning' || percent <= RENT_MODERATE_PERCENT_THRESHOLD) {
     return check.flag(
       POINTS_RENT_UNDER_75,
       nonEmptyDetail(

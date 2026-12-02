@@ -55,12 +55,23 @@ describe('SCRUM-19-T-1 Price outlier checker', () => {
   });
 
   // Criterion 5
-  it('SCRUM-19-T-1 passes rent at exactly 50% of the baseline', () => {
-    const result = evaluatePrice(
+  it('SCRUM-19-T-1 warns on rent between 50% and 75% of the baseline (inclusive)', () => {
+    const at50 = evaluatePrice(
       { rent: 1200, spaceType: '1br', zip: '95060' },
       { rent: 2400, source: 'zip', region: 'santa_cruz' },
     );
-    expect(result.status).toBe('pass');
+    expect(at50.status).toBe('warning');
+    expect(at50.severity).toBe('warning');
+    expect(at50.explanation).not.toContain('within the normal range');
+
+    const at68 = evaluatePrice(
+      { rent: 3600, spaceType: '2br', zip: '95060' },
+      { rent: 5230, source: 'zip', region: 'santa_cruz' },
+    );
+    expect(at68.status).toBe('warning');
+    expect(at68.severity).toBe('warning');
+    expect(at68.percentOfBaseline).toBe(68.8);
+    expect(at68.explanation).not.toContain('within the normal range');
   });
 
   // Criterion 6

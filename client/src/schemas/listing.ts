@@ -43,10 +43,23 @@ const MONEY_PATTERN = /^\$?\s*(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/;
 const PHONE_PATTERN = /^[+\d\s().-]+$/;
 const MAX_DESCRIPTION_LENGTH = 5000;
 export const MAX_PHOTOS = 10;
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
 function parseMoney(value: string): number {
   return Number(value.replace(/[$,\s]/g, ''));
+}
+
+function isValidLocation(value: string): boolean {
+  if (/^\d{5}(?:-\d{4})?$/.test(value)) {
+    return true;
+  }
+  if (/^\d/.test(value)) {
+    return (
+      /^\d+[a-z]?\s+(?:[a-z0-9']+\s+)*[a-z]{2,}/i.test(value) ||
+      /^\d+(?:st|nd|rd|th)\s*&/i.test(value)
+    );
+  }
+  return /[a-z]{3,}/i.test(value);
 }
 
 function isPhoneNumber(value: string): boolean {
@@ -82,7 +95,11 @@ export const listingFormSchema = z.object({
     .transform(parseMoney)
     .refine((value) => value > 0, 'Rent must be more than $0.'),
   bedrooms: z.enum(BEDROOM_VALUES, { error: 'Select the number of bedrooms.' }),
-  location: z.string().trim().min(2, 'Enter a city or address.'),
+  location: z
+    .string()
+    .trim()
+    .min(2, 'Enter a city or address.')
+    .refine(isValidLocation, 'Enter a full street address (like 530 High St) or a city name.'),
   landlord: z.string().trim().max(120, 'Keep the name under 120 characters.'),
   payment: z
     .union([z.literal(''), z.enum(PAYMENT_VALUES)], {
@@ -105,8 +122,9 @@ export const listingFormSchema = z.object({
     )
     .refine(
       (files) => files.every((file) => file.size <= MAX_PHOTO_BYTES),
-      'Each photo must be 10 MB or smaller.',
+      'Each photo must be 4 MB or smaller.',
     ),
+  photoUrls: z.array(z.string()).max(MAX_PHOTOS, `Add up to ${MAX_PHOTOS} photos.`).optional(),
 });
 
 export type ValidationResult =

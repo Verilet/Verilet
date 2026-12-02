@@ -56,7 +56,10 @@ export default function HomeView({
     <main className="main">
       <div className="page-title">
         <h1 className="page-title__heading">Welcome back</h1>
-        <p className="page-title__text">Check a new listing or review your recent scans.</p>
+        <p className="page-title__text">
+          Check a new listing or review your recent scans. Address and zoning checks are currently
+          calibrated for Santa Cruz County.
+        </p>
       </div>
       <div className="home-content">
         <section className="card card--home-form" aria-labelledby="home-check-heading">

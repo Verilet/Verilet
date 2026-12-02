@@ -54,7 +54,10 @@ function isValidLocation(value: string): boolean {
     return true;
   }
   if (/^\d/.test(value)) {
-    return /^\d+[a-z]?\s+[a-z0-9]*(?:[a-z]{2,}|st|rd|dr|ln|ct|pl|way|ave|blvd)\b/i.test(value);
+    return (
+      /^\d+[a-z]?\s+(?:[a-z0-9']+\s+)*[a-z]{2,}/i.test(value) ||
+      /^\d+(?:st|nd|rd|th)\s*&/i.test(value)
+    );
   }
   return /[a-z]{3,}/i.test(value);
 }

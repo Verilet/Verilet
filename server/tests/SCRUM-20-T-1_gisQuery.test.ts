@@ -148,21 +148,23 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
   });
 
   it('[Criterion 1] parses street, city, state, and ZIP even when commas are omitted', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({
-        features: [
-          {
-            attributes: {
-              APN: '001-141-35',
-              SITEADD: '530 HIGH ST',
-              SITCITY: 'SANTA CRUZ',
-              SITZIP: '95060-2643',
-              ASRUSECD: '020',
-              USECDDESC: '020-SINGLE RESIDENCE',
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          features: [
+            {
+              attributes: {
+                APN: '001-141-35',
+                SITEADD: '530 HIGH ST',
+                SITCITY: 'SANTA CRUZ',
+                SITZIP: '95060-2643',
+                ASRUSECD: '020',
+                USECDDESC: '020-SINGLE RESIDENCE',
+              },
             },
-          },
-        ],
-      }),
+          ],
+        }),
+      ),
     );
 
     const result = await evaluateGisQuery({ address: '530 High Street Santa Cruz CA 95060' });
@@ -171,6 +173,15 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
       "(SITEADD = '530 HIGH ST' OR SITEADD LIKE '530 HIGH ST %') AND SITZIP LIKE '95060%'",
     );
     expect(result.success && result.data.status).toBe('compliant');
+
+    const zipBeforeState = await evaluateGisQuery({
+      address: '530 High St Santa Cruz 95060 CA',
+    });
+    const zipBeforeStateUrl = new URL(String(fetchSpy.mock.calls[1]?.[0]));
+    expect(zipBeforeStateUrl.searchParams.get('where')).toBe(
+      "(SITEADD = '530 HIGH ST' OR SITEADD LIKE '530 HIGH ST %') AND SITZIP LIKE '95060%'",
+    );
+    expect(zipBeforeState.success && zipBeforeState.data.status).toBe('compliant');
   });
 
   // Criterion 4:
@@ -195,6 +206,18 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
     const result = await evaluateGisQuery({ address: '123 Main St, San Jose, CA 95112' });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(result).toEqual({
+      success: true,
+      data: {
+        status: 'skipped',
+        flag: null,
+        message: 'Address is outside Santa Cruz County; county GIS check skipped',
+        parcel: null,
+      },
+    });
+
+    const noCommaNoZip = await evaluateGisQuery({ address: '123 Main St San Jose CA' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(noCommaNoZip).toEqual({
       success: true,
       data: {
         status: 'skipped',
@@ -379,21 +402,23 @@ describe('SCRUM-20-T-1: GIS Query Service', () => {
   // Queries real Santa Cruz County ArcGIS field names (SITCITY, SITZIP, ASRUSECD)
   // and strips city/state suffix from the SITEADD LIKE clause.
   it('[Criterion 1] queries real ArcGIS fields and street-only SITEADD', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({
-        features: [
-          {
-            attributes: {
-              APN: '001-141-35',
-              SITEADD: '530 HIGH ST',
-              SITCITY: 'SANTA CRUZ',
-              SITZIP: '95060-2643',
-              ASRUSECD: '020',
-              USECDDESC: '020-SINGLE RESIDENCE',
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          features: [
+            {
+              attributes: {
+                APN: '001-141-35',
+                SITEADD: '530 HIGH ST',
+                SITCITY: 'SANTA CRUZ',
+                SITZIP: '95060-2643',
+                ASRUSECD: '020',
+                USECDDESC: '020-SINGLE RESIDENCE',
+              },
             },
-          },
-        ],
-      }),
+          ],
+        }),
+      ),
     );
 
     const result = await evaluateGisQuery({

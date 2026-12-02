@@ -192,6 +192,7 @@ describe('SCRUM-70-T-1: Listing evaluation orchestrator & POST /api/evaluate', (
       expect(extractZip('123 Ocean St, Santa Cruz, CA 95060-1234')).toBe('95060');
       expect(extractZip('10150 Main St, Santa Cruz, CA 95060')).toBe('95060');
       expect(extractZip('12345 Ocean St, Santa Cruz, CA 95062')).toBe('95062');
+      expect(extractZip('530 High St Santa Cruz 95060 CA')).toBe('95060');
       expect(extractZip('10150 Main St, Santa Cruz, CA')).toBeUndefined();
       expect(extractZip('Santa Cruz, CA')).toBeUndefined();
     });

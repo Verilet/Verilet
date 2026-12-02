@@ -70,6 +70,20 @@ describe('validateListingForm', () => {
     }
   });
 
+  it('accepts single-letter street names with any suffix and numbered intersections', () => {
+    for (const goodLocation of [
+      '123 C Cir, Santa Cruz, CA',
+      '123 K Loop',
+      '1st & Main, Santa Cruz, CA',
+    ]) {
+      const result = validateListingForm({
+        ...valid,
+        location: goodLocation,
+      });
+      expect(result.success).toBe(true);
+    }
+  });
+
   it.each(['ftp://example.com', 'example.com', 'javascript:alert(1)', 'not a url'])(
     'rejects the link %s',
     (link) => {

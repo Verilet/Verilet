@@ -186,16 +186,28 @@ function parseAddressParts(normalizedAddress: string): ParsedAddressParts {
       city = candidate;
     }
   } else if (street) {
-    // Handle comma-less addresses like "530 High St Santa Cruz CA 95060".
-    let stripped = street
-      .replace(/\s+\d{5}(?:-\d{4})?$/, '')
-      .replace(/\s+(?:CA|CALIFORNIA)$/, '')
-      .trim();
+    // Handle comma-less addresses like "530 High St Santa Cruz CA 95060" or "530 High St Santa Cruz 95060 CA".
+    let stripped = street;
+    let strippedLocality = false;
+    while (/\s+(?:CA|CALIFORNIA|\d{5}(?:-\d{4})?)$/.test(stripped)) {
+      stripped = stripped.replace(/\s+(?:CA|CALIFORNIA|\d{5}(?:-\d{4})?)$/, '').trim();
+      strippedLocality = true;
+    }
     for (const scCity of SANTA_CRUZ_CITIES) {
       if (stripped.endsWith(` ${scCity}`)) {
         city = scCity;
         stripped = stripped.slice(0, -scCity.length).trim();
         break;
+      }
+    }
+    // If state/ZIP was stripped and the remaining text has words after a street suffix, treat those as the city.
+    if (!city && strippedLocality) {
+      const suffixMatch = stripped.match(
+        /^(.+?\b(?:ST|AVE|RD|DR|BLVD|LN|CT|PL|WAY|CIR|TER|TRL|PKWY|HWY|ALY|STREET|AVENUE|ROAD|DRIVE|BOULEVARD|LANE|COURT|PLACE|CIRCLE|TERRACE|TRAIL|PARKWAY|HIGHWAY|ALLEY))\s+([A-Z][A-Z\s]+)$/,
+      );
+      if (suffixMatch) {
+        stripped = suffixMatch[1].trim();
+        city = suffixMatch[2].trim();
       }
     }
     street = abbreviateStreetSuffix(stripped);

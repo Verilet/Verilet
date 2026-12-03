@@ -106,64 +106,127 @@ function shareableFields(scan: ScanResult): SharedScan {
   };
 }
 
+/** Marks share data that was compressed before encoding. Links without it are the older format. */
+const COMPRESSED_PREFIX = 'z.';
+
+/** The most a share link may expand to when decompressed, so a crafted link can't eat memory. */
+const MAX_SHARED_BYTES = 64 * 1024;
+
 /**
- * Encodes text as URL-safe base64: `-` and `_` instead of `+` and `/`, with no `=` padding.
+ * Encodes bytes as URL-safe base64: `-` and `_` instead of `+` and `/`, with no `=` padding.
  *
- * @param text The text, which may hold any Unicode characters.
+ * @param bytes The bytes to encode.
  * @returns The encoded text.
  */
-function toBase64Url(text: string): string {
+function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
-  for (const byte of new TextEncoder().encode(text)) {
+  for (const byte of bytes) {
     binary += String.fromCharCode(byte);
   }
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 /**
- * Decodes URL-safe base64 back into text.
+ * Decodes URL-safe base64 back into bytes.
  *
  * @param data The encoded text.
- * @returns The text, or null when it isn't URL-safe base64 or valid UTF-8.
+ * @returns The bytes, or null when it isn't URL-safe base64.
  */
-function fromBase64Url(data: string): string | null {
+function fromBase64Url(data: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]+$/.test(data)) {
     return null;
   }
   try {
     const binary = atob(data.replace(/-/g, '+').replace(/_/g, '/'));
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
   } catch {
     return null;
   }
 }
 
 /**
- * Builds the path of a link that opens a read-only copy of a scan's result.
+ * Runs bytes through a compression or decompression stream.
  *
- * @param scan The scan to share.
- * @returns e.g. `/shared/eyJsaXN0aW5nVXJsIjoi...`.
+ * @param bytes The input.
+ * @param stream A `CompressionStream` or `DecompressionStream`.
+ * @returns The output, or null when the stream fails (bad data) or the output passes
+ *   `MAX_SHARED_BYTES`.
  */
-export function sharePathFor(scan: ScanResult): string {
-  return `${SHARED_PATH}${toBase64Url(JSON.stringify(shareableFields(scan)))}`;
+async function pipeThrough(
+  bytes: Uint8Array,
+  stream: CompressionStream | DecompressionStream,
+): Promise<Uint8Array | null> {
+  const writer = stream.writable.getWriter();
+  // Errors surface on the reader below, so the writer's own promises only need to be handled.
+  writer.write(bytes as Uint8Array<ArrayBuffer>).catch(() => undefined);
+  writer.close().catch(() => undefined);
+
+  const reader = stream.readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      length += value.length;
+      if (length > MAX_SHARED_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const output = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return output;
 }
 
 /**
- * Reads the result a share link carries. Never throws.
+ * Builds the path of a link that opens a read-only copy of a scan's result. The result is
+ * compressed before it is encoded, which keeps a typical link under 1,000 characters.
+ *
+ * @param scan The scan to share.
+ * @returns e.g. `/shared/z.q1YqyUzOLk...`.
+ */
+export async function sharePathFor(scan: ScanResult): Promise<string> {
+  const json = new TextEncoder().encode(JSON.stringify(shareableFields(scan)));
+  const compressed = await pipeThrough(json, new CompressionStream('deflate-raw'));
+  if (compressed === null) {
+    throw new Error('Could not compress the shared result');
+  }
+  return `${SHARED_PATH}${COMPRESSED_PREFIX}${toBase64Url(compressed)}`;
+}
+
+/**
+ * Reads the result a share link carries, in the compressed format or the older uncompressed
+ * one, so links shared before compression still open. Never rejects.
  *
  * @param data The part of the link after `/shared/`.
  * @returns The shared result, or null when the link is broken or has been edited into something
  *   that isn't a valid result.
  */
-export function readSharedScan(data: string): SharedScan | null {
-  const text = fromBase64Url(data);
-  if (text === null) {
+export async function readSharedScan(data: string): Promise<SharedScan | null> {
+  const compressed = data.startsWith(COMPRESSED_PREFIX);
+  let bytes = fromBase64Url(compressed ? data.slice(COMPRESSED_PREFIX.length) : data);
+  if (bytes !== null && compressed) {
+    bytes = await pipeThrough(bytes, new DecompressionStream('deflate-raw'));
+  }
+  if (bytes === null || bytes.length > MAX_SHARED_BYTES) {
     return null;
   }
+
   let json: unknown;
   try {
-    json = JSON.parse(text);
+    json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     return null;
   }

@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { RatingChip, StatusChip } from '../components/Chip';
 import { scanMeta } from '../lib/format';
 import { RATING_HEADLINE, ratingFromScore, ratingTone } from '../lib/risk';
-import { checkListingStateFor, readSharedScan } from '../lib/shareLink';
+import { checkListingStateFor, readSharedScan, type SharedScan } from '../lib/shareLink';
 import '../styles/results.css';
 
 /** Formats the day a shared result was checked, e.g. "Nov 20, 2026". */
@@ -27,12 +27,37 @@ function formatCheckedDate(createdAt: string): string {
  * A result someone shared, opened from a share link. It is read-only: the details are always
  * shown, and there is nothing to share or save. A broken link gets an explanation instead.
  *
- * @returns The shared result, or a message that the link doesn't work.
+ * @returns A loading message, the shared result, or a message that the link doesn't work.
  */
 export default function SharedResultView() {
   const { data = '' } = useParams();
-  const scan = useMemo(() => readSharedScan(data), [data]);
+  // Reading a link takes a moment (it is decompressed). `read.data` records which link `read.scan`
+  // came from, so opening a different link shows loading instead of the previous result.
+  const [read, setRead] = useState<{ data: string; scan: SharedScan | null } | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    readSharedScan(data).then((scan) => {
+      if (active) {
+        setRead({ data, scan });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [data]);
+
+  if (read?.data !== data) {
+    return (
+      <main className="main main--center">
+        <p className="intro__text" role="status">
+          Loading…
+        </p>
+      </main>
+    );
+  }
+
+  const { scan } = read;
   if (!scan) {
     return (
       <main className="main main--center">

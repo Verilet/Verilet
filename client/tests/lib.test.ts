@@ -140,7 +140,7 @@ describe('share helpers', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     await expect(shareScan(SCAN)).resolves.toBe('copied');
     expect(writeText).toHaveBeenCalledWith(`${shareText(SCAN)}
-${shareUrlFor(SCAN)}`);
+${await shareUrlFor(SCAN)}`);
   });
 
   it('reports failure when the clipboard is unavailable', async () => {

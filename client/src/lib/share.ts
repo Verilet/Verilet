@@ -56,10 +56,10 @@ export function shareText(scan: ScanResult): string {
  * The full share link for a scan, on this site.
  *
  * @param scan The scan to share.
- * @returns e.g. "http://localhost:5173/shared/eyJ...".
+ * @returns e.g. "http://localhost:5173/shared/z.q1Yq...".
  */
-export function shareUrlFor(scan: ScanResult): string {
-  return `${window.location.origin}${sharePathFor(scan)}`;
+export async function shareUrlFor(scan: ScanResult): Promise<string> {
+  return `${window.location.origin}${await sharePathFor(scan)}`;
 }
 
 /**
@@ -82,7 +82,12 @@ function isCancelled(err: unknown): boolean {
  */
 export async function shareScan(scan: ScanResult): Promise<ShareOutcome> {
   const text = shareText(scan);
-  const url = shareUrlFor(scan);
+  let url: string;
+  try {
+    url = await shareUrlFor(scan);
+  } catch {
+    return 'failed';
+  }
 
   if (typeof navigator.share === 'function') {
     try {

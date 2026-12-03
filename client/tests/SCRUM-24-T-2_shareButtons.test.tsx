@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, within, type RenderResult } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+  type RenderResult,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
@@ -71,14 +79,15 @@ function renderAt(path: string): RenderResult {
 }
 
 /**
- * Presses a button and lets the share finish.
+ * Presses a button and waits for the share to get as far as the test needs. Building the link
+ * takes a few steps (it is compressed), so the share doesn't finish in the same tick as the click.
  *
  * @param button The share button.
+ * @param done An assertion that passes once the share has finished.
  */
-async function press(button: HTMLElement): Promise<void> {
-  await act(async () => {
-    fireEvent.click(button);
-  });
+async function press(button: HTMLElement, done: () => void): Promise<void> {
+  fireEvent.click(button);
+  await waitFor(done);
 }
 
 /**
@@ -97,14 +106,18 @@ describe('SCRUM-24-T-2: share buttons', () => {
     setNavigator('share', share);
     renderAt('/results/scan-1');
 
-    await press(screen.getByRole('button', { name: 'Share result' }));
+    await press(screen.getByRole('button', { name: 'Share result' }), () =>
+      expect(screen.getByRole('button', { name: 'Shared' })).toBeInTheDocument(),
+    );
 
     expect(share).toHaveBeenCalledTimes(1);
     const [payload] = share.mock.calls[0];
     expect(payload.title).toBe('Verilet result');
     expect(payload.text).toBe(shareText(SCAN));
-    expect(payload.url).toMatch(new RegExp(`^${window.location.origin}/shared/[A-Za-z0-9_-]+$`));
-    expect(readSharedScan(dataOf(String(payload.url)))).toMatchObject({
+    expect(payload.url).toMatch(
+      new RegExp(`^${window.location.origin}/shared/z[.][A-Za-z0-9_-]+$`),
+    );
+    expect(await readSharedScan(dataOf(String(payload.url)))).toMatchObject({
       score: 82,
       location: 'Santa Cruz, CA',
       checks: SCAN.checks.map(({ id, title, detail, status }) => ({ id, title, detail, status })),
@@ -113,17 +126,19 @@ describe('SCRUM-24-T-2: share buttons', () => {
   });
 
   it('SCRUM-24-T-2 [Criterion 2] changes nothing when the share sheet is closed', async () => {
-    setNavigator(
-      'share',
-      vi.fn(async () => {
-        throw new DOMException('Share canceled', 'AbortError');
-      }),
-    );
+    const share = vi.fn(async () => {
+      throw new DOMException('Share canceled', 'AbortError');
+    });
+    setNavigator('share', share);
     const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
     setNavigator('clipboard', { writeText });
     const { container } = renderAt('/results/scan-1');
 
-    await press(screen.getByRole('button', { name: 'Share result' }));
+    await press(screen.getByRole('button', { name: 'Share result' }), () =>
+      expect(share).toHaveBeenCalledTimes(1),
+    );
+    // Let the closed share sheet's rejection settle before checking that nothing changed.
+    await act(async () => {});
 
     expect(screen.getByRole('button', { name: 'Share result' })).toBeInTheDocument();
     expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('');
@@ -136,13 +151,15 @@ describe('SCRUM-24-T-2: share buttons', () => {
     setNavigator('clipboard', { writeText });
     renderAt('/results/scan-1');
 
-    await press(screen.getByRole('button', { name: 'Share result' }));
+    await press(screen.getByRole('button', { name: 'Share result' }), () =>
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument(),
+    );
 
     expect(writeText).toHaveBeenCalledTimes(1);
     const [copied] = writeText.mock.calls[0];
     const [summary, link] = copied.split('\n');
     expect(summary).toBe(shareText(SCAN));
-    expect(readSharedScan(dataOf(link))).toMatchObject({ score: 82 });
+    expect(await readSharedScan(dataOf(link))).toMatchObject({ score: 82 });
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
   });
 
@@ -160,7 +177,9 @@ describe('SCRUM-24-T-2: share buttons', () => {
     });
     renderAt('/results/scan-1');
 
-    await press(screen.getByRole('button', { name: 'Share result' }));
+    await press(screen.getByRole('button', { name: 'Share result' }), () =>
+      expect(screen.getByRole('button', { name: "Couldn't share" })).toBeInTheDocument(),
+    );
 
     expect(screen.getByRole('button', { name: "Couldn't share" })).toBeInTheDocument();
     expect(screen.getByText('Landlord asks for payment by gift card')).toBeInTheDocument();
@@ -173,10 +192,14 @@ describe('SCRUM-24-T-2: share buttons', () => {
     const { container } = renderAt('/scans');
     const title = '2 bed · $1,200 · Santa Cruz, CA';
 
-    await press(screen.getByRole('button', { name: `Share result for ${title}` }));
+    await press(screen.getByRole('button', { name: `Share result for ${title}` }), () =>
+      expect(
+        screen.getByRole('button', { name: `Shared result for ${title}` }),
+      ).toBeInTheDocument(),
+    );
 
     const [payload] = share.mock.calls[0];
-    expect(readSharedScan(dataOf(String(payload.url)))).toMatchObject({ score: 82 });
+    expect(await readSharedScan(dataOf(String(payload.url)))).toMatchObject({ score: 82 });
     const row = within(screen.getByRole('button', { name: `Shared result for ${title}` }));
     expect(row.getByText('Shared')).toBeInTheDocument();
     expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent(

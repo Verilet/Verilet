@@ -63,8 +63,10 @@ Team: Verilet
         Action: Student submits the listing link.
 
         Expected: Bypasses the dedicated Craigslist parser and successfully extracts metadata via the generic fallback pipeline. Result: Pass
+
         Unit Tests:
-        Found in server\tests path in Main Repository
+        Found in server/tests path in Main Branch
+        Found in client/tests path in Main Branch
 
 ## Sprint 3
 
@@ -131,7 +133,7 @@ Team: Verilet
         Action: Student runs the check.
         Expected: Both return []. Result: Pass
         Unit Tests:
-        Found in server\tests path in Main Repository
+        Found in server/tests path in Main Branch
 
 - User Story 19: As a student, I want to be told if the listing is greatly below the average rental price so that I don't fall for a listing that's too good to be true.
 
@@ -222,7 +224,7 @@ Team: Verilet
         Expected: Connects the rent models to averagePrice when RENT_DB_NAME is unset; asserts both models use averagePrice. Result: Pass
 
         Unit Tests:
-        Found in server\tests path in Main Repository
+        Found in server/tests path in Main Branch
 
 - User Story 20: As a student renter, I want to confirm that a property really exists and is a genuine residential home, so that I don't waste time or deposit money on scams.
 
@@ -284,7 +286,7 @@ Team: Verilet
         Expected: The Zod input schema accepts valid string and null land-use values and rejects non-string data types. Invalid inputs return { success: false, error: "Invalid land use input values" } without crashing the server process. Result: Pass
 
         Unit Tests:
-        Found in server\tests in Main Repository
+        Found in server\tests in Main Branch
 
 - User Story 21: As a student, I want illegal deposits and excessive fees automatically flagged, so that I can avoid predatory rental scams.
 
@@ -346,7 +348,7 @@ Team: Verilet
         Expected: Rejected with { success: false } and a descriptive error message without crashing the server process. Result: Pass
 
         Unit Tests:
-        Found in server\tests in Main Repository
+        Found in server\tests in Main Branch
 
 - User Story 48: As a student, I want a short explanation of how Verilet works, so I know what to enter and what my result means.
 
@@ -528,7 +530,8 @@ Team: Verilet
         Expected: The transition does not play. Result: Pass
 
         Unit Tests:
-        Found in server\tests in Main Repository
+        Found in server\tests in Main Branch
+        Found in client\tests in Main Branch
 
 ## Sprint 4:
 
@@ -652,7 +655,7 @@ Team: Verilet
         Expected: The service does not flag at least three distinct clean descriptive prose samples and correctly handles the date and numeric-phone false-positive examples. Result: Pass
 
         Unit Tests:
-        Found in server\tests in Main Repository
+        Found in server\tests in Main Branch
 
 - User Story 17: As a student renter, I want to verify that a rental company or property management agency is an officially registered business, so that I don't send money or personal details to a fake entity.
 
@@ -699,7 +702,7 @@ Team: Verilet
         Expected: Timeouts and other failures abort cleanly, never throw, and are not cached. Each returns { success: false, data: null, error } where error is one of: 'TIMEOUT' (requests longer than 5000ms), 'UNAUTHORIZED' (401/403), 'NOT_FOUND' (404), 'UPSTREAM_ERROR' (other non-2xx, such as 500 or 503), 'INVALID_RESPONSE' (200 with a malformed body), or 'NETWORK_ERROR' (any other failure). Result: Pass
 
         Unit Tests:
-        Found in server\tests path in Main Repository
+        Found in server/tests path in Main Branch
 
 - User Story 24: As a student, I want to share the result of my scan with others, so the people I plan to rent with can see the score and why the listing was flagged.
 
@@ -756,7 +759,8 @@ Team: Verilet
         Expected: On My scans, a row's Share button shares that row's scan, reads the status, and the live region announces it with the listing's title; the status is gone after two seconds. Result: Pass
 
         Unit Tests:
-        Found in server\tests path in Main Repository
+        Found in server/tests path in Main Branch
+        Found in client/tests path in Main Branch
 
 - User Story 64: As a student, I want to know if the housing is being listed elsewhere.
 
@@ -854,7 +858,7 @@ Team: Verilet
         Expected: Rejected with a ZodError and makes no network call. Result: Pass
 
         Unit Tests:
-        Found in server\tests path in Main Repository
+        Found in server/tests path in Main Branch
 
 - User Story 69: As a student, I want to save the results of my scans to look at later.
 
@@ -901,7 +905,7 @@ Team: Verilet
       Expected: Both answer HTTP 500 with the error envelope instead of crashing. Result: Pass
 
       Unit Tests:
-      Found in server\tests path in Main Repository
+      Found in server/tests path in Main Branch
 
 - User Story 70: As a student, I want to see a risk rating of the listing I care about.
 
@@ -968,4 +972,5 @@ Team: Verilet
         Expected: Each check in the returned checks array includes valid id, title, status (FLAG | UNKNOWN | OK | SKIPPED), scoreImpact, detail, and optional evidence. Result: Pass
 
         Unit Tests:
-        Found in server\tests path in Main Repository
+        Found in server/tests path in Main Branch
+        Found in client/tests path in Main Branch

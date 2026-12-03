@@ -7,18 +7,25 @@ import './styles/buttons.css';
 import './styles/chips.css';
 import App from './App';
 import AuthProvider from './auth/AuthProvider';
+import ErrorBoundary from './components/ErrorBoundary';
+import { listenForStaleFiles } from './lib/staleDeploy';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Missing #root element in index.html');
 }
 
+// A tab opened before a deploy reloads once to get the new code files, instead of crashing.
+listenForStaleFiles();
+
 createRoot(rootElement).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 );

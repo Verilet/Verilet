@@ -70,7 +70,34 @@ function dataOf(path: string): string {
 }
 
 /**
- * Encodes JSON-able data the way a share link does, for building broken or edited links.
+ * Reads the JSON text inside a share link's data, undoing the compression, so a test can look at
+ * exactly what the link carries.
+ *
+ * @param data The part of the link after `/shared/`, in the compressed format.
+ * @returns The JSON text.
+ */
+async function linkText(data: string): Promise<string> {
+  const base64 = data.slice('z.'.length).replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  const stream = new DecompressionStream('deflate-raw');
+  const writer = stream.writable.getWriter();
+  void writer.write(bytes);
+  void writer.close();
+  const reader = stream.readable.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return text + decoder.decode();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+/**
+ * Encodes JSON-able data the way an older, uncompressed share link does, for building broken or
+ * edited links.
  *
  * @param value What to encode.
  * @returns URL-safe base64 of its JSON, or of the text as is when given a string.
@@ -93,25 +120,20 @@ function renderAt(path: string, app: ReactElement = <App loggedIn={false} />) {
 }
 
 describe('SCRUM-24-T-1: shared result links', () => {
-  it('SCRUM-24-T-1 [Criterion 1] round-trips a scan through its share link', () => {
-    const path = sharePathFor(SCAN);
+  it('SCRUM-24-T-1 [Criterion 1] round-trips a scan through its share link', async () => {
+    const path = await sharePathFor(SCAN);
 
-    expect(path).toMatch(/^\/shared\/[A-Za-z0-9_-]+$/);
-    expect(readSharedScan(dataOf(path))).toEqual(SHAREABLE);
+    expect(path).toMatch(/^\/shared\/z\.[A-Za-z0-9_-]+$/);
+    expect(await readSharedScan(dataOf(path))).toEqual(SHAREABLE);
 
     const accented = { ...SCAN, location: 'Café Row · Santa Cruz, CA' };
-    expect(readSharedScan(dataOf(sharePathFor(accented)))?.location).toBe(
+    expect((await readSharedScan(dataOf(await sharePathFor(accented))))?.location).toBe(
       'Café Row · Santa Cruz, CA',
     );
   });
 
-  it('SCRUM-24-T-1 [Criterion 2] leaves personal details out of the link', () => {
-    const data = dataOf(sharePathFor(SCAN));
-    const text = new TextDecoder().decode(
-      Uint8Array.from(atob(data.replace(/-/g, '+').replace(/_/g, '/')), (char) =>
-        char.charCodeAt(0),
-      ),
-    );
+  it('SCRUM-24-T-1 [Criterion 2] leaves personal details out of the link', async () => {
+    const text = await linkText(dataOf(await sharePathFor(SCAN)));
     const json = JSON.parse(text);
 
     for (const key of ['contactPhone', 'landlord', 'description', 'photos', 'id']) {
@@ -122,10 +144,10 @@ describe('SCRUM-24-T-1: shared result links', () => {
     }
   });
 
-  it('SCRUM-24-T-1 [Criterion 3] shows a shared result to a signed-out visitor', () => {
-    renderAt(sharePathFor(SCAN));
+  it('SCRUM-24-T-1 [Criterion 3] shows a shared result to a signed-out visitor', async () => {
+    renderAt(await sharePathFor(SCAN));
 
-    expect(screen.getByText('2 bed · $1,200 / month · Santa Cruz, CA')).toBeInTheDocument();
+    expect(await screen.findByText('2 bed · $1,200 / month · Santa Cruz, CA')).toBeInTheDocument();
     expect(screen.getByText('HIGH RISK')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: RATING_HEADLINE.HIGH.title }),
@@ -155,12 +177,13 @@ describe('SCRUM-24-T-1: shared result links', () => {
     expect(screen.getByLabelText('Listing link')).toHaveValue(SCAN.listingUrl);
   });
 
-  it('SCRUM-24-T-1 [Criterion 4] shows the shared result read-only, signed in or not', () => {
-    const path = sharePathFor(SCAN);
+  it('SCRUM-24-T-1 [Criterion 4] shows the shared result read-only, signed in or not', async () => {
+    const path = await sharePathFor(SCAN);
     const views = [<App key="out" loggedIn={false} />, <App key="in" loggedIn initialScans={[]} />];
 
     for (const app of views) {
       const { unmount } = renderAt(path, app);
+      await screen.findByText(/Someone shared this result with you/);
       const main = within(screen.getByRole('main'));
 
       expect(main.getByText(/Someone shared this result with you/)).toBeInTheDocument();
@@ -178,13 +201,13 @@ describe('SCRUM-24-T-1: shared result links', () => {
     ['a score of 150', encode({ ...SHAREABLE, score: 150 })],
     ['a javascript: listing link', encode({ ...SHAREABLE, listingUrl: 'javascript:alert(1)' })],
     ['an extra contactPhone field', encode({ ...SHAREABLE, contactPhone: '831-555-0199' })],
-  ])('SCRUM-24-T-1 [Criterion 5] rejects a broken link: %s', (_name, data) => {
-    expect(readSharedScan(data)).toBeNull();
+  ])('SCRUM-24-T-1 [Criterion 5] rejects a broken link: %s', async (_name, data) => {
+    expect(await readSharedScan(data)).toBeNull();
 
     renderAt(`/shared/${encodeURIComponent(data)}`);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'This share link doesn’t work' }),
+      await screen.findByRole('heading', { level: 1, name: 'This share link doesn’t work' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('meter')).toBeNull();
     expect(screen.getByRole('link', { name: 'Check a listing' })).toHaveAttribute('href', '/check');

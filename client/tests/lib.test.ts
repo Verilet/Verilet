@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   formatScanDate,
   listingHost,
@@ -127,6 +127,14 @@ describe('listingHost', () => {
 });
 
 describe('share helpers', () => {
+  // No server in these tests: sharing falls back to links that carry the result.
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -140,7 +148,7 @@ describe('share helpers', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     await expect(shareScan(SCAN)).resolves.toBe('copied');
     expect(writeText).toHaveBeenCalledWith(`${shareText(SCAN)}
-${shareUrlFor(SCAN)}`);
+${await shareUrlFor(SCAN)}`);
   });
 
   it('reports failure when the clipboard is unavailable', async () => {

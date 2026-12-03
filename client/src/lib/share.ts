@@ -1,6 +1,7 @@
 import { RATING_LABEL } from './risk';
 import { scanTitle } from './format';
 import { sharePathFor } from './shareLink';
+import { createShortSharePath } from '../services/shareService';
 import type { ScanResult } from '../types';
 
 /** How a share went: sent through the share sheet, copied, closed without sharing, or failed. */
@@ -53,13 +54,22 @@ export function shareText(scan: ScanResult): string {
 }
 
 /**
- * The full share link for a scan, on this site.
+ * The full share link for a scan, on this site. The result is stored on the server so the link is
+ * short; if the server can't be reached, the link carries the result itself instead, which is
+ * longer but still works.
  *
  * @param scan The scan to share.
- * @returns e.g. "http://localhost:5173/shared/eyJ...".
+ * @returns e.g. "https://verilet.vercel.app/s/k7Qx2mPa9Z", or ".../shared/z.q1Yq..." without
+ *   the server.
  */
-export function shareUrlFor(scan: ScanResult): string {
-  return `${window.location.origin}${sharePathFor(scan)}`;
+export async function shareUrlFor(scan: ScanResult): Promise<string> {
+  let path: string;
+  try {
+    path = await createShortSharePath(scan);
+  } catch {
+    path = await sharePathFor(scan);
+  }
+  return `${window.location.origin}${path}`;
 }
 
 /**
@@ -82,7 +92,12 @@ function isCancelled(err: unknown): boolean {
  */
 export async function shareScan(scan: ScanResult): Promise<ShareOutcome> {
   const text = shareText(scan);
-  const url = shareUrlFor(scan);
+  let url: string;
+  try {
+    url = await shareUrlFor(scan);
+  } catch {
+    return 'failed';
+  }
 
   if (typeof navigator.share === 'function') {
     try {

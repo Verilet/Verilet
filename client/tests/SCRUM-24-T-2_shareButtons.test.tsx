@@ -8,7 +8,7 @@ import {
   type RenderResult,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { shareText } from '../src/lib/share';
 import { readSharedScan } from '../src/lib/shareLink';
@@ -57,7 +57,16 @@ function setNavigator(name: 'share' | 'clipboard', value: unknown): void {
   replaced.push(name);
 }
 
+// No server in these tests: sharing falls back to links that carry the result.
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+  );
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   for (const name of replaced.splice(0)) {
     Reflect.deleteProperty(navigator, name);
   }

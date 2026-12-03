@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   formatScanDate,
   listingHost,
@@ -127,6 +127,14 @@ describe('listingHost', () => {
 });
 
 describe('share helpers', () => {
+  // No server in these tests: sharing falls back to links that carry the result.
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });

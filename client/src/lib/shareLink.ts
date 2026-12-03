@@ -91,7 +91,7 @@ export function readPrefilledListingUrl(state: unknown): string {
  * @param scan The scan to share.
  * @returns Only the fields a share link may carry.
  */
-function shareableFields(scan: ScanResult): SharedScan {
+export function shareableFields(scan: ScanResult): SharedScan {
   return {
     listingUrl: scan.listingUrl,
     rent: scan.rent,

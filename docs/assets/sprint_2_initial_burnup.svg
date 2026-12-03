@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="746" height="465" viewBox="0 0 746 465" role="img" aria-labelledby="title desc">
+  <title id="title">Completed Hours and Total Scope Hours</title>
+  <desc id="desc">A line chart showing total scope hours fixed at 64 from October 22 through November 4, and completed hours at zero.</desc>
+  <rect width="746" height="465" fill="#ffffff"/>
+
+  <text x="22" y="41" font-family="Arial, Helvetica, sans-serif" font-size="25" fill="#777777">Completed Hours and Total Scope Hours</text>
+
+  <!-- Legend -->
+  <line x1="218" y1="69" x2="233" y2="69" stroke="#4285f4" stroke-width="4"/>
+  <text x="243" y="75" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#222222">Total Scope Hours</text>
+  <line x1="386" y1="69" x2="401" y2="69" stroke="#ea4335" stroke-width="4"/>
+  <text x="411" y="75" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#222222">Completed Hours</text>
+
+  <!-- Plot grid -->
+  <g stroke="#cccccc" stroke-width="1">
+    <line x1="54" y1="100" x2="725" y2="100"/>
+    <line x1="54" y1="170" x2="725" y2="170"/>
+    <line x1="54" y1="239" x2="725" y2="239"/>
+    <line x1="54" y1="309" x2="725" y2="309"/>
+    <line x1="54" y1="379" x2="725" y2="379"/>
+
+    <line x1="105" y1="100" x2="105" y2="379"/>
+    <line x1="208" y1="100" x2="208" y2="379"/>
+    <line x1="312" y1="100" x2="312" y2="379"/>
+    <line x1="415" y1="100" x2="415" y2="379"/>
+    <line x1="518" y1="100" x2="518" y2="379"/>
+    <line x1="621" y1="100" x2="621" y2="379"/>
+    <line x1="725" y1="100" x2="725" y2="379"/>
+  </g>
+
+  <!-- Axes -->
+  <g stroke="#555555" stroke-width="1">
+    <line x1="54" y1="100" x2="54" y2="379"/>
+    <line x1="54" y1="379" x2="725" y2="379"/>
+  </g>
+
+  <!-- Y-axis labels -->
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#222222" text-anchor="end">
+    <text x="46" y="105">80</text>
+    <text x="46" y="175">60</text>
+    <text x="46" y="244">40</text>
+    <text x="46" y="314">20</text>
+    <text x="46" y="384">0</text>
+  </g>
+
+  <!-- X-axis labels -->
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#222222" text-anchor="middle">
+    <text x="105" y="399">Oct 23</text>
+    <text x="208" y="399">Oct 25</text>
+    <text x="312" y="399">Oct 27</text>
+    <text x="415" y="399">Oct 29</text>
+    <text x="518" y="399">Oct 31</text>
+    <text x="621" y="399">Nov 2</text>
+    <text x="725" y="399">Nov 4</text>
+  </g>
+  <text x="389" y="437" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#222222" text-anchor="middle">Date</text>
+
+  <!-- Data series -->
+  <line x1="54" y1="156" x2="725" y2="156" stroke="#4285f4" stroke-width="2.5"/>
+</svg>

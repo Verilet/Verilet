@@ -139,6 +139,6 @@ _Computed across all sprints to date (Sprint 1: 14 days, Sprint 2: 14 days; Tota
 
 _The final sprint burnup chart for Sprint 2 is embedded above, available for viewing in the lab, and submitted alongside this report._
 
-- **Total Planned Scope:** 50.00 Ideal Work Hours (5 User Stories)
+- **Total Planned Scope:** 64.00 Ideal Work Hours (5 User Stories)
 - **Completed Work:** 15.00 Ideal Work Hours (4 Completed Tasks)
-- **Remaining / Carried Over:** 35.00 Ideal Work Hours (Continuing into Sprint 3)
+- **Remaining / Carried Over:** 49.00 Ideal Work Hours (Continuing into Sprint 3)

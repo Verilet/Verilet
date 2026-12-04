@@ -19,7 +19,7 @@ Deliver Verilet's final MVP release by implementing cross-platform duplicate lis
 
 _User stories and work items from the Jira backlog (Sprint 4: 19 Nov – 1 Dec) are listed in priority order from most important (top) to least important (bottom). Every task represents a discrete technical work unit._
 
-### User story 1 ("As a student, I want to see a risk rating of the listing I care about.")
+### User story 1 ("As a student, I want to see a risk rating of the listing I care about so that I can quickly decide whether it is safe and dig into why.")
 
 - **Jira Issue Key:** `SCRUM-70`
 - **Priority Rating:** 1

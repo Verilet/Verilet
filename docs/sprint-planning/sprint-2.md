@@ -47,7 +47,7 @@ _User stories and items from the Jira backlog (Sprint 2: October 22 – November
 
 ---
 
-### User story 3 ("As a student, I want to paste a listing link so that I don't have to spend time typing out information by hand while still having the chance to verify it.")
+### User story 3 ("As a student, I want to paste a listing link so that I don't have to spend time typing out information by hand.")
 
 - **Jira Issue Key:** `SCRUM-3`
 - **Priority Rating:** 2

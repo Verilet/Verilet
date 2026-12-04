@@ -403,180 +403,146 @@ Team: Verilet
 
         System Tests:
 
-        Scenario 1: Landing page
-        Input: Student is logged out.
-        Action: Student opens /.
-        Expected: Logged out, / shows the landing page with the <h1> "Check a rental listing before you pay" and no form. Result: Pass
+        Scenario 1: Landing page (Pass)
+         Actions: 1. As a student, I want to learn what Verilet does, so I open / while logged out
+         Expected: 2. Verilet shows the heading "Check a rental listing before you pay" and no form
 
-        Scenario 2: Header
-        Input: Student is logged out.
-        Action: Student looks at the header.
-        Expected: The header has the logo and a "How it works" link, and no separate About link. Result: Pass
+         Scenario 2: Header links (Pass)
+         Actions: 1. As a student, I want simple navigation, so I look at Verilet's header
+         Expected: 2. It has the logo and a "How it works" link, with no separate About link
 
-        Scenario 3: Check page
-        Input: Student is logged out.
-        Action: Student opens /check.
-        Expected: /check shows the form for logged-out users. Result: Pass
+         Scenario 3: Check page while logged out (Pass)
+         Actions: 1. As a student, I want to check a listing without an account, so I open Verilet's /check page while logged out
+         Expected: 2. The listing form appears
 
-        Scenario 4: "Check a listing" links
-        Input: The landing page.
-        Action: Student inspects both "Check a listing" links.
-        Expected: Both "Check a listing" links on the landing page have href="/check". Result: Pass
+         Scenario 4: "Check a listing" links (Pass)
+         Actions: 1. As a student, I want to start a check from the landing page, so I inspect Verilet's "Check a listing" links
+         Expected: 2. Both point to /check
 
-        Scenario 5: "See how it works" link
-        Input: The landing page.
-        Action: Student inspects the "See how it works" link.
-        Expected: The "See how it works" link has href="/how-it-works". Result: Pass
+         Scenario 5: "See how it works" link (Pass)
+         Actions: 1. As a student, I want more explanation, so I inspect Verilet's "See how it works" link
+         Expected: 2. It points to /how-it-works
 
-        Scenario 6: Page sections
-        Input: The landing page.
-        Action: Student reads the page.
-        Expected: The page contains the four <h2> sections listed in Specs, and the four checks. Result: Pass
+         Scenario 6: Landing page sections (Pass)
+         Actions: 1. As a student, I want to know what Verilet checks, so I read through the landing page
+         Expected: 2. It shows the four specified section headings and the four checks
 
-        Scenario 7: Example result
-        Input: The landing page.
-        Action: Student views the example result.
-        Expected: The example result shows HIGH RISK, 82, and the three reasons, and is labelled as an example. Result: Pass
+         Scenario 7: Example result (Pass)
+         Actions: 1. As a student, I want to see what a result looks like, so I view Verilet's example
+         Expected: 2. It is labelled as an example and shows HIGH RISK, 82 and three reasons
 
-        Scenario 8: No safety claim
-        Input: The landing page.
-        Action: Student reads the page.
-        Expected: The page never states that a listing is "safe" and always includes the "not a guarantee" note. Result: Pass
+         Scenario 8: No safety promise (Pass)
+         Actions: 1. As a student, I want to understand Verilet's limits, so I read the landing page
+         Expected: 2. It includes the "not a guarantee" note and never states that a listing is safe
 
-        Scenario 9: Guide wording
-        Input: The steps, checks, legend and Q&A.
-        Action: Student reads the wording.
-        Expected: Wording for steps, checks, legend and Q&A is exported from client/src/content/guide.ts. Result: Pass
+         Scenario 9: Shared guide wording (Pass)
+         Actions: 1. As a student, I want consistent explanations, so I compare Verilet's page with client/src/content/guide.ts
+         Expected: 2. The steps, checks, legend and Q&A wording come from that file
 
-        Scenario 10: Unknown pages
-        Input: An unknown path, an unknown scan id, and /scans while logged out.
-        Action: Student opens each one.
-        Expected: An unknown path shows "Page not found" with a link home, an unknown scan id shows "We couldn't find that scan", and /scans redirects to / when logged out. Result: Pass
+         Scenario 10: Unavailable pages (Pass)
+         Actions: 1. As a student, I want to know when a page is unavailable, so I open an unknown Verilet path, an unknown scan ID and /scans while logged out
+         Expected: 2. Verilet shows "Page not found" with a home link, then "We couldn't find that scan", then redirects /scans to /
 
-        Scenario 11: Sections appear on scroll
-        Input: The landing page.
-        Action: Student scrolls down.
-        Expected: Sections start hidden with data-shown="false" and become data-shown="true" when they scroll into view. Result: Pass
+         Scenario 11: Sections appear on scroll (Pass)
+         Actions: 1. As a student, I want content revealed as I read, so I scroll down Verilet's landing page
+         Expected: 2. Each section changes from data-shown="false" to "true"
 
-        Scenario 12: Steps activate in order
-        Input: The landing page steps.
-        Action: Student scrolls the steps into view.
-        Expected: When the steps scroll into view, each step becomes data-active="true" in order, on a set schedule. Result: Pass
+         Scenario 12: Steps light up in order (Pass)
+         Actions: 1. As a student, I want to follow the process, so I scroll to Verilet's steps
+         Expected: 2. Each step becomes active in order on the set schedule
 
-        Scenario 13: No IntersectionObserver or reduced motion
-        Input: A browser without IntersectionObserver, or with reduced motion.
-        Action: Student opens the landing page.
-        Expected: Every section has data-shown="true" and no step is active. Result: Pass
+         Scenario 13: Page without scroll animation (Pass)
+         Actions: 1. As a student, I want all content without animation, so I open Verilet with reduced motion, then without IntersectionObserver
+         Expected: 2. All sections are shown and no step is active
 
-        Scenario 14: Landing page transition
-        Input: The landing page.
-        Action: Student plain-clicks a "Check a listing" link.
-        Expected: Plays the car drive-through, stays on the page until it ends, and then opens /check with the "Listing link" box focused and the fade overlay removed when it ends. Result: Pass
+         Scenario 14: Car drive-through (Pass)
+         Actions: 1. As a student, I want a smooth move to the form, so I click "Check a listing" on Verilet's landing page
+         Expected: 2. The car animation finishes before /check opens, "Listing link" is focused and the overlay is removed after fading
 
-        Scenario 15: Choosing a check
-        Input: The landing page.
-        Action: Student chooses a check.
-        Expected: Choosing a check shows its reason, hides the other reasons, and highlights only the matching part of the example listing. Result: Pass
+         Scenario 15: Choose a check (Pass)
+         Actions: 1. As a student, I want to understand a check, so I choose one on Verilet's landing page
+         Expected: 2. Only its reason appears and only the matching part of the example is highlighted
 
-        Scenario 16: Result legend
-        Input: The results page and the landing page.
-        Action: Student opens the results page details panel.
-        Expected: The results page details panel shows the four legend labels with their meanings, and the landing page does not. Result: Pass
+         Scenario 16: Result legend (Pass)
+         Actions: 1. As a student, I want to understand my result labels, so I open the details panel on a Verilet results page
+         Expected: 2. It shows four labels and their meanings, which don't appear on the landing page
 
-        Scenario 17: Score count-up
-        Input: The landing page example score, with and without scroll animation.
-        Action: Student scrolls the example score into view.
-        Expected: With scroll animation the example score starts at 0 and counts up when it comes into view; without it the score shows 82. Result: Pass
+         Scenario 17: Example score (Pass)
+         Actions: 1. As a student, I want a readable example score, so I view it in Verilet with and without scroll animation
+         Expected: 2. With animation it counts up from 0 when visible. Without animation it shows 82
 
-        Scenario 18: Scroll position
-        Input: A link to another page, and the initial page load.
-        Action: Student follows the link.
-        Expected: Following a link to another page scrolls to the top, and the initial page load does not. Result: Pass
+         Scenario 18: New page starts at the top (Pass)
+         Actions: 1. As a student, I want to read a new page from the start, so I load Verilet and then follow a link
+         Expected: 2. The initial load doesn't force a scroll, and the linked page scrolls to the top
 
-        Scenario 19: How it works page layout
-        Input: The /how-it-works page.
-        Action: Student opens it.
-        Expected: /how-it-works shows the <h1> and an ordered list with exactly six stops in the specified order. Result: Pass
+               Scenario 19: Six stops (Pass)
+         Actions: 1. As a student, I want to see the process, so I open Verilet's /how-it-works
+         Expected: 2. It shows the main heading and six stops in the specified order
 
-        Scenario 20: Stop content
-        Input: The /how-it-works page.
-        Action: Student reads any stop.
-        Expected: Each stop has a label, an <h2> title, a "what we do" sentence, and a "Why it matters" note taken from GUIDE. Result: Pass
+         Scenario 20: Stop explanations (Pass)
+         Actions: 1. As a student, I want each stop explained, so I read Verilet's six stops
+         Expected: 2. Each has a label, title, "what we do" sentence and "Why it matters" note
 
-        Scenario 21: Header link
-        Input: Student is logged out on /how-it-works.
-        Action: Student looks at the header.
-        Expected: The logged-out header "How it works" is a link to /how-it-works and is aria-current="page" on that page. Result: Pass
+         Scenario 21: Current header link (Pass)
+         Actions: 1. As a student, I want to know where I am, so I view Verilet's header on this page while logged out
+         Expected: 2. "How it works" links to /how-it-works and has aria-current="page"
 
-        Scenario 22: Car follows scrolling
-        Input: The /how-it-works page.
-        Action: Student scrolls.
-        Expected: The car is present, and scrolling moves it and changes which stop has data-active="true". Result: Pass
+         Scenario 22: Car follows scrolling (Pass)
+         Actions: 1. As a student, I want to follow my progress, so I scroll Verilet's How it works page
+         Expected: 2. The car moves and the active stop changes
 
-        Scenario 23: Reduced motion
-        Input: Reduced motion is on.
-        Action: Student scrolls the page.
-        Expected: No stop has data-active="true" after scrolling and the car does not move. Result: Pass
+         Scenario 23: Reduced motion (Pass)
+         Actions: 1. As a student who prefers less motion, I scroll Verilet with reduced motion on
+         Expected: 2. The car doesn't move and no stop is active
 
-        Scenario 24: Decorative graphics
-        Input: The house and car graphics.
-        Action: Student opens the page.
-        Expected: The house and car graphics are aria-hidden. Result: Pass
+         Scenario 24: Decorative graphics (Pass)
+         Actions: 1. As a student using a screen reader, I want to skip decoration, so I inspect Verilet's house and car graphics
+         Expected: 2. They are aria-hidden
 
-        Scenario 25: Closing link
-        Input: The closing link.
-        Action: Student inspects it.
-        Expected: The closing link has href="/check". Result: Pass
+         Scenario 25: Closing link (Pass)
+         Actions: 1. As a student, I want to start a check after reading, so I inspect Verilet's closing link
+         Expected: 2. It points to /check
 
-        Scenario 26: Scroll listener cleanup
-        Input: The /how-it-works page.
-        Action: The page unmounts.
-        Expected: Removing the scroll listener on unmount leaves no listener behind. Result: Pass
+         Scenario 26: Scroll listener cleanup (Pass)
+         Actions: 1. As a student, I want no leftover page activity, so I leave Verilet's How it works page
+         Expected: 2. The scroll listener is removed
 
-        Scenario 27: Reaching a stop
-        Input: A scroll that crosses a stop.
-        Action: Student scrolls past the stop.
-        Expected: Crossing a stop plays a drive over several frames that ends exactly on that stop and then stops requesting frames. Result: Pass
+         Scenario 27: Drive to a stop (Pass)
+         Actions: 1. As a student, I want smooth movement, so I scroll Verilet past a stop
+         Expected: 2. The car drives over several frames, ends exactly on the stop and stops requesting frames
 
-        Scenario 28: Consistent drive length
-        Input: Scrolls of different distances past a stop, and scrolling during a drive.
-        Action: Student scrolls.
-        Expected: The drive takes the same number of frames however far past the stop the page was scrolled, and scrolling during a drive does not change the car's path. Result: Pass
+         Scenario 28: Consistent drive (Pass)
+         Actions: 1. As a student, I want predictable movement, so I scroll different distances past a Verilet stop and scroll again during the drive
+         Expected: 2. The frame count and car path stay the same
 
-        Scenario 29: No stop crossed
-        Input: A scroll that crosses no stop, including a small scroll back.
-        Action: Student scrolls.
-        Expected: The car does not move when no stop is crossed, including a small scroll back. Result: Pass
+         Scenario 29: No stop crossed (Pass)
+         Actions: 1. As a student, I don't want unnecessary movement, so I scroll Verilet slightly without crossing a stop, including backward
+         Expected: 2. The car doesn't move
 
-        Scenario 30: Long scroll
-        Input: A long scroll, a new destination mid-drive, and scrolling up.
-        Action: Student scrolls.
-        Expected: A stop becomes data-active="true" only when the car reaches it; after a long scroll the car makes one continuous drive past each stop in order, and a new destination mid-drive changes course without a jump; scrolling up drives it back. Result: Pass
+         Scenario 30: Multiple stops and direction changes (Pass)
+         Actions: 1. As a student, I want the car to track my place, so I scroll far down Verilet, change destination mid-drive and scroll up
+         Expected: 2. The car passes stops in order without jumping, activates each only on arrival and drives back
 
-        Scenario 31: Status bar
-        Input: The /how-it-works page.
-        Action: Student scrolls and looks at the status bar.
-        Expected: The status bar shows the label and status of the active stop, and stops behind the car are data-passed="true". Result: Pass
+         Scenario 31: Status bar (Pass)
+         Actions: 1. As a student, I want to know the current step, so I scroll through Verilet's stops
+         Expected: 2. The status bar shows the active label and status, and stops behind the car are marked passed
 
-        Scenario 32: Status bar with reduced motion
-        Input: Reduced motion is on.
-        Action: Student scrolls the page.
-        Expected: The status bar is not shown and no stop is data-passed="true". Result: Pass
+         Scenario 32: Reduced-motion status (Pass)
+         Actions: 1. As a student who prefers less motion, I view Verilet with reduced motion on
+         Expected: 2. There is no status bar or passed stop
 
-        Scenario 33: Unmounting during animation
-        Input: The car is mid-animation.
-        Action: The page unmounts.
-        Expected: Unmounting during the car's animation cancels the pending frame. Result: Pass
+         Scenario 33: Leave during animation (Pass)
+         Actions: 1. As a student, I want to leave at any time, so I navigate away while Verilet's car is moving
+         Expected: 2. The pending animation frame is cancelled
 
-        Scenario 34: Closing link transition
-        Input: The closing link.
-        Action: Student plain-clicks it.
-        Expected: Fades the page and stays on it until the fade ends; /check then opens with the car overlay, the "Listing link" box focused, and the car's body animating to that box's position and size; the overlay is removed when the morph ends. Result: Pass
+         Scenario 34: Car becomes the link box (Pass)
+         Actions: 1. As a student, I want a smooth move to the form, so I click Verilet's closing link
+         Expected: 2. The page fades before opening /check, the car morphs into the focused "Listing link" box and the overlay is removed
 
-        Scenario 35: No transition
-        Input: Reduced motion is on, or a modified click.
-        Action: Student clicks the closing link.
-        Expected: The transition does not play. Result: Pass
+         Scenario 35: Skip the transition (Pass)
+         Actions: 1. As a student, I want no unwanted animation, so I click Verilet's closing link with reduced motion, then use a modified click
+         Expected: 2. The car transition doesn't play
+
 
         Unit Tests:
         Found in server\tests in Main Branch

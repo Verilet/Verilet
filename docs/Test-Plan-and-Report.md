@@ -13,56 +13,70 @@ Team: Verilet
 - User Story 3: As a student, I want to paste a listing link so that I don't have to spend time typing out information by hand.
 
         System Tests:
-        Scenario 1: Invalid listing URL
-        Input: A missing, empty, or non-HTTP/HTTPS url in the request body.
-        Action: Student submits the listing link.
-        Expected: It is rejected with HTTP 400 and error message "Invalid listing URL". Result: Pass
+        Scenario 1: User pastes an invalid listing link (Pass)
+        Actions: 1. Open Verilet and go to /check; leave Listing link empty, or paste
+           listing URL = not-a-url, or ftp://bad, or http://localhost:5000/internal
+           and click "Autofill"
+        Expected: 2. User should see "Enter the listing link." for an empty link, "Enter a full link that starts
+           with http:// or https://." for not-a-url or ftp://bad, and "Server error. Please try again." for the
+           localhost link, which the server refuses to read. No form fields are filled.
 
-        Scenario 2: Schema.org JSON-LD
-        Input: HTML containing Schema.org JSON-LD.
-        Action: Student submits the listing link.
-        Expected: Returns HTTP 200 with extracted title, rent, address, description, and photos. Result: Pass
+        Scenario 2: User autofills a listing whose page has Schema.org listing data (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a listing URL whose page lists the rent, address,
+           and description in Schema.org data (for example a 2BR apartment at 456 High St, Santa Cruz, CA
+           for $2,800) and click "Autofill"
+        Expected: 2. User should see "Details filled. Please review below." and Monthly rent = 2800,
+           City or address = 456 High St, Santa Cruz, CA, and the listing title and description in
+           Description and messages
 
-        Scenario 3: OpenGraph fallback
-        Input: HTML lacking JSON-LD but containing OpenGraph tags.
-        Action: Student submits the listing link.
-        Expected: Returns HTTP 200 with title, description, and photos populated from og:* tags (rent and address set to null). Result: Pass
+        Scenario 3: User autofills a listing that only has social-media preview tags (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a listing URL from a page that has a title, description,
+           and image preview but no rent or address (for example a "Studio on Mission St" marketplace post)
+           and click "Autofill"
+        Expected: 2. User should see Description and messages filled with "Studio on Mission St" and
+           "Charming private studio with utilities included."; Monthly rent and City or address stay empty
+           for the user to type in
 
-        Scenario 4: External request fails
-        Input: An external request that times out or returns an HTTP error code (403, 404, 500).
-        Action: Student submits the listing link.
-        Expected: Returns HTTP 200 with { "success": false, "data": null, "message": "Failed to scrape listing details" }. Result: Pass
+        Scenario 4: User autofills a listing whose site can't be read (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a listing URL whose site is too slow, blocks the
+           request (HTTP 403), is missing (HTTP 404), or is a video file instead of a web page
+           (for example https://example.com/huge-video.mp4) and click "Autofill"
+        Expected: 2. User should see "Couldn't read link. Please enter details below." and no fields filled
 
-        Scenario 5: Server stays up after a failed scrape
-        Input: A failed or timed-out scrape, followed by further requests.
-        Action: Student submits another listing link.
-        Expected: The server process does not terminate, throw unhandled promise rejections, or fail subsequent requests after a failed or timed-out scrape. Result: Pass
+        Scenario 5: User autofills again after a failed autofill (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a listing URL whose site can't be read and click
+           "Autofill"; 2. replace it with a working listing URL and click "Autofill" again
+        Expected: 3. User should see "Couldn't read link. Please enter details below." the first time, and the
+           form filled from the second listing the second time; the site keeps working
 
-        Scenario 6: Craigslist price
-        Input: A Craigslist HTML fixture with a .price tag (e.g. $2,800).
-        Action: Student submits the listing link.
-        Expected: Returns the numeric rent (2800). Result: Pass
+        Scenario 6: User autofills the rent from a Craigslist listing (Pass)
+        Actions: 1. Open Verilet and go to /check; paste
+           listing URL = https://www.craigslist.org/view/d/santa-cruz-bedroom-white-quartz/7Du1S3o2eDu7xgGWuNrUiQ
+           and click "Autofill"
+        Expected: 2. User should see Monthly rent filled with the listing's price as a plain number
+           (a price shown as $2,800 fills in 2800)
 
-        Scenario 7: Craigslist title and description
-        Input: A Craigslist HTML fixture with #titletextonly and #postingbody.
-        Action: Student submits the listing link.
-        Expected: Extracts the listing title and description without boilerplate disclaimers. Result: Pass
+        Scenario 7: User autofills the title and description from a Craigslist listing (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a Craigslist listing URL and click "Autofill"
+        Expected: 2. User should see Description and messages filled with the listing title followed by the
+           posting text, without Craigslist's "QR Code Link to This Post" line
 
-        Scenario 8: Craigslist photos
-        Input: A Craigslist HTML fixture with #thumbs.
-        Action: Student submits the listing link.
-        Expected: Extracts image URLs into the photos array. Result: Pass
+        Scenario 8: User autofills a Craigslist listing that has photos (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a Craigslist listing URL whose post has a photo
+           gallery and click "Autofill"
+        Expected: 2. Autofill succeeds and the server reads the full-size photo links from the gallery.
 
-        Scenario 9: Craigslist fallback
-        Input: A Craigslist HTML fixture missing custom DOM selectors.
-        Action: Student submits the listing link.
-        Expected: Seamlessly falls back to Schema.org JSON-LD or OpenGraph metadata without error. Result: Pass
+        Scenario 9: User autofills a Craigslist listing with an unusual page layout (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a Craigslist listing URL whose page is missing the
+           usual Craigslist price and posting sections but has Schema.org data and click "Autofill"
+        Expected: 2. User should see the form filled from the Schema.org data instead (for example
+           Monthly rent = 3100 and City or address = 123 Ocean St, Santa Cruz, CA), with no error
 
-        Scenario 10: Unsupported domain
-        Input: A URL on an unsupported domain (e.g. Zillow or generic page).
-        Action: Student submits the listing link.
-
-        Expected: Bypasses the dedicated Craigslist parser and successfully extracts metadata via the generic fallback pipeline. Result: Pass
+        Scenario 10: User autofills a listing from a site other than Craigslist (Pass)
+        Actions: 1. Open Verilet and go to /check; paste a Zillow or other non-Craigslist listing URL
+           (for example https://www.zillow.com/homedetails/123456_zpid/) and click "Autofill"
+        Expected: 2. User should see whatever that page shares filled in (for example Description and
+           messages = "Modern Condo on Zillow" and "Stunning views and pool.")
 
         Unit Tests:
         Found in server/tests path in Main Branch
@@ -73,155 +87,179 @@ Team: Verilet
 - User Story 18: As a student, I want the system to alert me if the lister asks for high-risk payment methods so that I don't send money through unsafe methods.
 
         System Tests:
-        Scenario 1: Cryptocurrency
-        Input: A description mentioning Bitcoin, BTC, Ethereum, or USDT.
-        Action: Student runs the check.
-        Expected: Returns an UNTRACEABLE_PAYMENT violation with severity critical. Result: Pass
+        Setup for every scenario: Open Verilet and go to /check; fill in Monthly rent = 1500,
+        Bedrooms = 1 bed, City or address = Santa Cruz, CA 95060, and How does the landlord ask
+        for payment? = Check or money order, unless the scenario says otherwise. Results are under
+        "More details" on the results page, in the "Payment Method Security" row.
 
-        Scenario 2: Money transfer services
-        Input: A description mentioning Western Union, MoneyGram, or a wire transfer.
-        Action: Student runs the check.
-        Expected: Returns a violation. Result: Pass
+        Scenario 1: User checks a listing that asks for cryptocurrency (Pass)
+        Actions: 1. Paste Description and messages = "Please send your deposit via Ethereum to secure the
+           property." and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked FLAG with "A cryptocurrency payment
+           has been requested." and Evidence: Ethereum
 
-        Scenario 3: Gift cards
-        Input: A description mentioning Apple, Steam, or Vanilla Visa gift cards.
-        Action: Student runs the check.
-        Expected: Returns a violation. Result: Pass
+        Scenario 2: User checks a listing that asks for a money transfer service (Pass)
+        Actions: 1. Paste Description and messages = "The landlord is abroad and require payment via
+           Western Union to secure the property." and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked FLAG with "A wire transfer payment has
+           been requested." and Evidence: Western Union
 
-        Scenario 4: Evidence and letter case
-        Input: A description containing risky payment text in any letter case.
-        Action: Student runs the check.
-        Expected: The violation's evidence contains the matched text, and matching works in any letter case. Result: Pass
+        Scenario 3: User checks a listing that asks for gift cards (Pass)
+        Actions: 1. Paste Description and messages = "To pay deposit for property, send codes of your Apple
+           gift-cards." and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked FLAG with "A gift card payment has been
+           requested." and Evidence: Apple gift-cards
 
-        Scenario 5: Two categories
-        Input: A description matching two categories.
-        Action: Student runs the check.
-        Expected: Returns two violations. Result: Pass
+        Scenario 4: User checks a description written in unusual letter case (Pass)
+        Actions: 1. Paste Description and messages = "PAY WITH WESTERN UNION" and click "Check listing"
+        Expected: 2. User should see the same wire transfer flag as Scenario 2, with Evidence showing the text
+           exactly as written: WESTERN UNION
 
-        Scenario 6: Empty input and clean description
-        Input: Empty or null input, or a clean post-lease payment description.
-        Action: Student runs the check.
-        Expected: Returns []. Result: Pass
+        Scenario 5: User checks a listing that asks for two kinds of risky payment (Pass)
+        Actions: 1. Paste Description and messages = "Please send your deposit with USDT or wire transfer to
+           secure the property." and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked FLAG with both the cryptocurrency and
+           the wire transfer messages, and Evidence: USDT, wire transfer
 
-        Scenario 7: Advance fee
-        Input: "Send the Zelle holding fee before tour".
-        Action: Student runs the check.
-        Expected: Returns an ADVANCE_FEE_DEPOSIT violation. Result: Pass
+        Scenario 6: User checks a listing with no risky payment (Pass)
+        Actions: 1. Leave Description and messages empty and click "Check listing"; 2. go back, paste
+           Description and messages = "After the lease is signed, rent will be paid by check." and click
+           "Check listing"
+        Expected: 3. Both times, user should see Payment Method Security marked OK with "No high-risk or
+           untraceable payment demands detected."
 
-        Scenario 8: P2P app and deposit far apart
-        Input: A P2P app and a deposit term more than 80 characters apart.
-        Action: Student runs the check.
-        Expected: Returns []. Result: Pass
+        Scenario 7: User checks a listing that asks for a fee before the tour (Pass)
+        Actions: 1. Paste Description and messages = "Prior to touring the property, send the Zelle holding
+           fee" and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked FLAG with "An in advance deposit fee has
+           been requested prior to tour." and Evidence: Zelle holding fee
 
-        Scenario 9: Zelle after lease signing
-        Input: "Rent can be paid by Zelle after the lease is signed".
-        Action: Student runs the check.
-        Expected: Returns []. Result: Pass
+        Scenario 8: User checks a listing that names a payment app and a deposit far apart (Pass)
+        Actions: 1. Paste a description that mentions Venmo near the start and the word "deposit" more than
+           80 characters later, in an unrelated sentence, and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked OK; the two words are too far apart to
+           be one request
 
-        Scenario 10: Explanation text
-        Input: A description that triggers the advance fee violation.
-        Action: Student reads the explanation.
-        Expected: The explanation says legitimate landlords do not require non-refundable funds before viewing. Result: Pass
+        Scenario 9: User checks a listing that accepts Zelle after the lease is signed (Pass)
+        Actions: 1. Paste Description and messages = "Rent can be paid by Zelle after the lease is signed"
+           and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked OK
 
-        Scenario 11: Payment methods array with risky methods
-        Input: A payment methods array containing crypto and gift_card.
-        Action: Student runs the check.
-        Expected: Returns two violations. Result: Pass
+        Scenario 10: User reads why an advance fee is risky (Pass)
+        Actions: 1. Paste Description and messages = "Please send deposit via Zelle prior to viewing the
+           property." and click "Check listing"
+        Expected: 2. User should see Payment Method Security marked FLAG with "An in advance deposit fee has
+           been requested prior to tour." The longer explanation (legitimate landlords do not ask for
+           non-refundable money before a viewing) is returned by the server but not yet shown on the page.
 
-        Scenario 12: Payment methods array with safe methods
-        Input: ['check', 'bank_transfer'] and [].
-        Action: Student runs the check.
-        Expected: Both return []. Result: Pass
+        Scenario 11: User selects a risky payment method (Pass)
+        Actions: 1. Set How does the landlord ask for payment? = Cryptocurrency and click "Check listing";
+           2. go back, set it to Gift card and click "Check listing"
+        Expected: 3. Both times, user should see Payment Method Security marked FLAG with a message that the
+           cryptocurrency or gift card payment method has been requested
+
+        Scenario 12: User selects a safe payment method (Pass)
+        Actions: 1. Set How does the landlord ask for payment? = Check or money order and click
+           "Check listing"; 2. go back, set it to Bank transfer or ACH and click "Check listing"
+        Expected: 3. Both times, user should see Payment Method Security marked OK
+
         Unit Tests:
         Found in server/tests path in Main Branch
 
 - User Story 19: As a student, I want to be told if the listing is greatly below the average rental price so that I don't fall for a listing that's too good to be true.
 
         System Tests:
-        Scenario 1: Shared room
-        Input: A shared room priced under 50% of its baseline.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 flags a shared room under 50% of its baseline. Result: Pass
+        Setup for every scenario: Open Verilet and go to /check; set How does the landlord ask for
+        payment? = Check or money order. Results are under "More details" on the results page, in the
+        "Price Baseline Comparison" row. Each average below is an example; the real one comes from
+        Verilet's rent database.
 
-        Scenario 2: Single room
-        Input: A single room priced under 50% of its baseline.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 flags a single room under 50% of its baseline. Result: Pass
+        Scenario 1: User checks a shared room priced far below average (Pass, unit test only)
+        Actions: 1. Run the SCRUM-19-T-1 tests with rent = 400 for a shared room in ZIP 95060,
+           where the average is $1,000
+        Expected: 2. The listing is flagged as under 50% of the average.
 
-        Scenario 3: 1BR
-        Input: A 1BR priced under 50% of its baseline.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 flags a 1BR under 50% of its baseline. Result: Pass
+        Scenario 2: User checks a single room priced far below average (Pass)
+        Actions: 1. Fill in Monthly rent = 900, Bedrooms = Room, City or address = Santa Cruz, CA
+           and click "Check listing"
+        Expected: 2. User should see Price Baseline Comparison marked FLAG, explaining that $900 is under half
+           the Santa Cruz County average for a single room (about $1,996) and that this price is suspicious
 
-        Scenario 4: Normal 2BR
-        Input: A 2BR at a normal price.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 passes a 2BR at a normal price. Result: Pass
+        Scenario 3: User checks a 1-bedroom priced far below average (Pass)
+        Actions: 1. Fill in Monthly rent = 900, Bedrooms = 1 bed, City or address = Santa Cruz, CA 95060
+           and click "Check listing"
+        Expected: 2. User should see Price Baseline Comparison marked FLAG, with Evidence showing the rent as a
+           percentage of the ZIP 95060 average (for example 37.5% of baseline when the average is $2,400)
 
-        Scenario 5: Exactly 50%
-        Input: Rent at exactly 50% of the baseline.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 passes rent at exactly 50% of the baseline. Result: Pass
+        Scenario 4: User checks a 2-bedroom at a normal price (Pass)
+        Actions: 1. Fill in Monthly rent = 4000, Bedrooms = 2 bed, City or address = Santa Cruz, CA 95001
+           and click "Check listing"
+        Expected: 2. User should see Price Baseline Comparison marked OK with "This is within the normal range."
 
-        Scenario 6: County-wide fallback
-        Input: A listing with no ZIP baseline.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 falls back to the county-wide average when no ZIP baseline exists. Result: Pass
+        Scenario 5: User checks a rent at exactly half the average (Pass)
+        Actions: 1. Fill in Monthly rent = 1200, Bedrooms = 1 bed, City or address = Santa Cruz, CA 95060
+           (where the average is $2,400) and click "Check listing"
+        Expected: 2. User should not see the "far below average" warning, because exactly 50% is not under
+           half. The row is still marked FLAG with a smaller score, because the rent is under 75% of the average.
 
-        Scenario 7: No baseline
-        Input: A listing with no baseline available.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 returns not_evaluated when no baseline exists. Result: Pass
+        Scenario 6: User checks a listing in a ZIP with no average of its own (Pass)
+        Actions: 1. Fill in a rent, a bedroom count, and a Santa Cruz County address whose ZIP has no average
+           for that bedroom count, and click "Check listing"
+        Expected: 2. User should see Price Baseline Comparison compare the rent with the Santa Cruz County
+           average instead of the ZIP average
 
-        Scenario 8: Invalid input
-        Input: Invalid input.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 rejects invalid input. Result: Pass
+        Scenario 7: User checks a listing outside the areas Verilet covers (Pass)
+        Actions: 1. Fill in Monthly rent = 900, Bedrooms = 2 bed, City or address = Beverly Hills, CA 90210
+           and click "Check listing"
+        Expected: 2. User should see Price Baseline Comparison marked UNKNOWN with "No average rent is on file
+           for a 2BR in this location, so the price was not checked."
 
-        Scenario 9: San Jose ZIP
-        Input: A San Jose ZIP.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 uses San Jose data for a San Jose ZIP. Result: Pass
+        Scenario 8: User enters an invalid rent (Pass)
+        Actions: 1. Fill in Monthly rent = -5 and click "Check listing"
+        Expected: 2. User should see "Enter the rent as a number, like 1200." under Monthly rent, and the check
+           does not run
 
-        Scenario 10: Region without ZIP
-        Input: A listing with a region and no ZIP.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 uses the given region when there is no ZIP. Result: Pass
+        Scenario 9: User checks a listing in a San Jose ZIP (Pass)
+        Actions: 1. Fill in Monthly rent = 1200, Bedrooms = 2 bed, City or address = Cupertino, CA 95014
+           and click "Check listing"
+        Expected: 2. User should see Price Baseline Comparison compare the rent with a San Jose area average
+           (for example $3,000), not a Santa Cruz one
 
-        Scenario 11: Other room types
-        Input: Studio, 3BR, and 4BR listings.
-        Action: Run SCRUM-19-T-1.
-        Expected: SCRUM-19-T-1 looks up studio, 3BR and 4BR listings by their own room type. Result: Pass
+        Scenario 10: A region is given without a ZIP (Pass, unit test only)
+        Actions: 1. Run the SCRUM-19-T-1 tests with rent = 1000 for a 1BR, region = san_jose, and no ZIP
+        Expected: 2. The price checker uses San Jose averages.
 
-        Scenario 12: RENT_DB_NAME unset
-        Input: An empty env object, and getRentDbName() called with no arguments.
-        Action: Run SCRUM-19-T-3 [Criterion 1].
-        Expected: Returns averagePrice when RENT_DB_NAME is unset; asserts averagePrice both times. Result: Pass
+        Scenario 11: User checks a studio, a 3-bedroom, and a 4-bedroom (Pass)
+        Actions: 1. Fill in City or address = Santa Cruz, CA 95060 and check the listing three times with
+           Bedrooms = Studio, 3 bed, and 4+ bed
+        Expected: 2. Each time, user should see Price Baseline Comparison compare the rent with the average
+           for that listing's own type (studio, 3BR, or 4BR)
 
-        Scenario 13: RENT_DB_NAME empty or whitespace
-        Input: '' and ' '.
-        Action: Run SCRUM-19-T-3 [Criterion 2].
-        Expected: Returns averagePrice when RENT_DB_NAME is empty or whitespace; asserts averagePrice. Result: Pass
+        Scenario 12: Developer leaves RENT_DB_NAME unset (Pass)
+        Actions: 1. Remove RENT_DB_NAME from server/.env, start the server, and check any listing
+        Expected: 2. Price averages are read from the default averagePrice database
 
-        Scenario 14: Trimmed database name
-        Input: test_dataBase with and without surrounding spaces.
-        Action: Run SCRUM-19-T-3 [Criterion 3].
-        Expected: Returns the trimmed database name from RENT_DB_NAME; asserts test_dataBase. Result: Pass
+        Scenario 13: Developer sets RENT_DB_NAME to an empty value (Pass)
+        Actions: 1. Set RENT_DB_NAME= (empty, or only spaces) in server/.env, start the server, and check any
+           listing
+        Expected: 2. Price averages are read from the default averagePrice database
 
-        Scenario 15: Invalid database name
-        Input: Names with a dot, space, null byte, slash, backslash, double quote, $, tab, newline, and 64 characters.
-        Action: Run SCRUM-19-T-3 [Criterion 4].
-        Expected: Throws for a RENT_DB_NAME that is not a valid database name; asserts each throws an error naming RENT_DB_NAME. Result: Pass
+        Scenario 14: Developer sets RENT_DB_NAME with extra spaces (Pass)
+        Actions: 1. Set RENT_DB_NAME="  test_dataBase  " in server/.env and start the server
+        Expected: 2. The spaces are ignored and the server uses the test_dataBase database
 
-        Scenario 16: Models use named database
-        Input: RENT_DB_NAME=test_dataBase stubbed, and the model imported fresh.
-        Action: Run SCRUM-19-T-3 [Criterion 5].
-        Expected: Connects the rent models to the database named in RENT_DB_NAME; asserts both models use test_dataBase and keep their collection names. Result: Pass
+        Scenario 15: Developer sets an invalid RENT_DB_NAME (Pass)
+        Actions: 1. Set RENT_DB_NAME to a name with a dot, space, slash, $, or quote (for example my.db), or
+           one longer than 63 characters, in server/.env and start the server
+        Expected: 2. The server stops with an error that names RENT_DB_NAME instead of using a bad database
 
-        Scenario 17: Models use default database
-        Input: RENT_DB_NAME unset, and the model imported fresh.
-        Action: Run SCRUM-19-T-3 [Criterion 6].
-        Expected: Connects the rent models to averagePrice when RENT_DB_NAME is unset; asserts both models use averagePrice. Result: Pass
+        Scenario 16: Developer points Verilet at a named rent database (Pass)
+        Actions: 1. Set RENT_DB_NAME=test_dataBase in server/.env, start the server, and check any listing
+        Expected: 2. Both rent tables are read from test_dataBase, under their usual collection names
+
+        Scenario 17: Developer uses the default rent database (Pass)
+        Actions: 1. Leave RENT_DB_NAME unset, start the server, and check any listing
+        Expected: 2. Both rent tables are read from the averagePrice database
 
         Unit Tests:
         Found in server/tests path in Main Branch
@@ -229,61 +267,71 @@ Team: Verilet
 - User Story 20: As a student renter, I want to confirm that a property really exists and is a genuine residential home, so that I don't waste time or deposit money on scams.
 
         System Tests:
+        Setup for every scenario: Open Verilet and go to /check; fill in Monthly rent = 1500,
+        Bedrooms = 1 bed, and How does the landlord ask for payment? = Check or money order. Results are
+        under "More details" on the results page, in the "County GIS Property Records" and "Zoning and
+        Land Use Compliance" rows.
 
-        Scenario 1: Parcel found
-        Input: A mocked successful ArcGIS parcel response.
-        Action: Run SCRUM-20-T-1.
-        Expected: SCRUM-20-T-1 returns compliant when a parcel is found: asserts status "compliant", flag null, message "Address verified in county parcel records", and verifies parcel APN, use code, use description, and address fields are extracted. Result: Pass
+        Scenario 1: User checks a real Santa Cruz County address (Pass)
+        Actions: 1. Fill in City or address = 530 High St, Santa Cruz, CA and click "Check listing"
+        Expected: 2. User should see County GIS Property Records marked OK with "Address verified in county
+           parcel records" and Evidence showing the parcel number (APN)
 
-        Scenario 2: Address normalization
-        Input: Apartment-designated, hash-designated, and irregularly formatted addresses.
-        Action: Run SCRUM-20-T-1.
-        Expected: SCRUM-20-T-1 removes apartment numbers, removes hash unit identifiers, and normalizes whitespace and capitalization, asserting normalization produces a parcel-searchable base address. Result: Pass
+        Scenario 2: User enters an address with a unit number or odd formatting (Pass)
+        Actions: 1. Fill in City or address = 530 High St Apt 4, then 530 High St #4, then
+           "  530   HIGH st  ", and click "Check listing" each time
+        Expected: 2. Each time, user should see the same result as Scenario 1; the unit number, extra spaces,
+           and capitals don't stop the address from being found
 
-        Scenario 3: No parcel found
-        Input: A mocked ArcGIS response containing zero matching features.
-        Action: Run SCRUM-20-T-1.
-        Expected: SCRUM-20-T-1 returns warning when no parcel is found: asserts status "warning", flag "UNVERIFIED_ADDRESS", and parcel null. Result: Pass
+        Scenario 3: User checks an address that doesn't exist (Pass)
+        Actions: 1. Fill in City or address = 999 Fake Street, Santa Cruz, CA and click "Check listing"
+        Expected: 2. User should see County GIS Property Records marked FLAG with "Address could not be
+           verified in Santa Cruz County records", and Zoning and Land Use Compliance marked UNKNOWN because
+           the address was not found
 
-        Scenario 4: Missing or blank address
-        Input: Undefined input, a null address, an empty address, or a whitespace-only address.
-        Action: Run SCRUM-20-T-1.
-        Expected: SCRUM-20-T-1 returns skipped for each: asserts status "skipped", flag null, and message "Address not specified; check skipped". Result: Pass
+        Scenario 4: User doesn't give a street address (Pass)
+        Actions: 1. Fill in City or address with only spaces and click "Check listing"
+        Expected: 2. User should see "Enter a city or address." under the field, and the check does not run.
+           (Through the API, a missing or blank address is skipped with "Address not specified; check skipped".)
 
-        Scenario 5: GIS service unavailable
-        Input: Mocked HTTP failures and network/timeout failures.
-        Action: Run SCRUM-20-T-1.
-        Expected: SCRUM-20-T-1 returns skipped when the GIS service returns an HTTP error or throws an error: asserts status "skipped", flag "GIS_SERVICE_UNAVAILABLE", and parcel null. Result: Pass
+        Scenario 5: County records service is down (Pass)
+        Actions: 1. Check a listing at 530 High St, Santa Cruz, CA while the county GIS service is down or
+           too slow to answer
+        Expected: 2. User should see County GIS Property Records marked UNKNOWN with "County GIS service timed
+           out or unavailable; check skipped", and Zoning and Land Use Compliance marked UNKNOWN; the rest of
+           the result still loads
 
-        Scenario 6: Invalid address input
-        Input: Invalid address types such as numeric values.
-        Action: Run SCRUM-20-T-1.
-        Expected: SCRUM-20-T-1 rejects invalid address input values and its schema rejects non-string address values: asserts { success: false, error: "Invalid address input value" } without throwing unhandled exceptions. Result: Pass
+        Scenario 6: An address that isn't text is sent (Pass, unit test only)
+        Actions: 1. Run the SCRUM-20-T-1 tests with address = 123 (a number, not text)
+        Expected: 2. The check returns "Invalid address input value" without crashing.
 
-        Scenario 7: Residential use code
-        Input: A residential use code (single residence, condo, duplex, or multi-family units).
-        Action: Run the land-use check.
-        Expected: Returns status "compliant" with zero red flags and category "residential". Result: Pass
+        Scenario 7: User checks a home zoned as residential (Pass)
+        Actions: 1. Fill in the address of a single home, condo, duplex, or apartment building in Santa Cruz
+           County and click "Check listing"
+        Expected: 2. User should see Zoning and Land Use Compliance marked OK with "Complies with lawful
+           residential land use" and Evidence: Category: residential
 
-        Scenario 8: Non-residential use code
-        Input: A commercial, retail, office, or municipal use code.
-        Action: Run the land-use check.
-        Expected: Returns status "violation" and triggers flag NON_RESIDENTIAL_LAND_USE. Result: Pass
+        Scenario 8: User checks a business or government property (Pass)
+        Actions: 1. Fill in the address of a store, office, or city building in Santa Cruz County and click
+           "Check listing"
+        Expected: 2. User should see Zoning and Land Use Compliance marked FLAG with "Property is designated for
+           commercial or municipal use, not residential living"
 
-        Scenario 9: Vacant or unbuilt use code
-        Input: A vacant lot, unbuilt parcel, or common area use code.
-        Action: Run the land-use check.
-        Expected: Returns status "warning" and triggers flag VACANT_OR_UNBUILT_PARCEL. Result: Pass
+        Scenario 9: User checks an empty lot (Pass)
+        Actions: 1. Fill in the address of a vacant or unbuilt lot in Santa Cruz County and click
+           "Check listing"
+        Expected: 2. User should see Zoning and Land Use Compliance marked FLAG with "Property is classified as
+           vacant land or unbuilt parcel"
 
-        Scenario 10: Missing or unrecognized use code or description
-        Input: Missing, null, undefined, empty, or whitespace-only use-code or description inputs; or an unrecognized use code whose description matches a recognized land-use category.
-        Action: Run the land-use check.
-        Expected: Missing or blank inputs return status "skipped" without throwing errors or generating false-positive flags. If the use code is unrecognized but the description matches a recognized land-use category, the service uses the description to determine the classification. If neither the code nor description can be classified, it returns status "skipped". Result: Pass
+        Scenario 10: County record has a missing or unknown land-use code (Pass)
+        Actions: 1. Check a Santa Cruz County address whose parcel has no land-use code, or a code Verilet
+           doesn't know (for example 999)
+        Expected: 2. If the parcel's description still names a known type (for example "Residential Property"),
+           user should see that result; if not, Zoning and Land Use Compliance is skipped with no false flag
 
-        Scenario 11: Land-use input schema
-        Input: Valid string and null land-use values, and non-string data types.
-        Action: Run the land-use check.
-        Expected: The Zod input schema accepts valid string and null land-use values and rejects non-string data types. Invalid inputs return { success: false, error: "Invalid land use input values" } without crashing the server process. Result: Pass
+        Scenario 11: Land-use data that isn't text is sent (Pass, unit test only)
+        Actions: 1. Run the SCRUM-20-T-2 tests with useCode = 20 (a number, not text)
+        Expected: 2. The check returns "Invalid land use input values" without crashing.
 
         Unit Tests:
         Found in server\tests in Main Branch

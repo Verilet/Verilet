@@ -72,6 +72,7 @@ Team: Verilet
         Expected: 2. User should see the form filled from the Schema.org data instead (for example
            Monthly rent = 3100 and City or address = 123 Ocean St, Santa Cruz, CA), with no error
 
+
         Scenario 10: User autofills a listing from a site other than Craigslist (Pass)
         Actions: 1. Open Verilet and go to /check; paste a Zillow or other non-Craigslist listing URL
            (for example https://www.zillow.com/homedetails/123456_zpid/) and click "Autofill"
@@ -587,167 +588,145 @@ Team: Verilet
 
         System Tests:
 
-        Scenario 1: AreaCodeModel validation
-        Input: Area code records with a missing area-code array, or invalid area-code entries.
-        Action: The records are validated against the AreaCodeModel schema.
-        Expected: The AreaCodeModel enforces a required, unique, uppercase two-letter state code and a required array of valid three-digit area codes. Missing area-code arrays and invalid area-code entries fail schema validation. Result: Pass
+        Scenario 1: Area code data is validated (Pass)
+        Actions: 1. As a user, I want Verilet to reject bad area code data, so in Verilet's server/ folder I run the AreaCodeModel tests with a missing state, a missing area code array, a lowercase state and invalid entries
+        Expected: 2. Missing or invalid values fail validation, the state is stored as a unique two-letter uppercase code, and only three-digit area codes are accepted
 
-        Scenario 2: Area code seed script
-        Input: The area code seed script.
-        Action: Run the seed script.
-        Expected: Running the area code seed script populates the MongoDB areaCodes database's stateAreaCodes collection with California area codes, including 831 and regional Bay Area codes, and mappings for common comparison states. Result: Pass
+        Scenario 2: Area code data is seeded (Pass)
+        Actions: 1. As a user, I want Verilet to have area codes to compare against, so I run Verilet's seed script and inspect stateAreaCodes in the areaCodes database
+        Expected: 2. California includes 831 and regional Bay Area codes, and common comparison states are present
 
-        Scenario 3: Local California number
-        Input: A California phone number with a local or regional area code, such as 831, 408, or 650.
-        Action: Student runs the check.
-        Expected: Returns status: "compliant" and flag: null. Result: Pass
+        Scenario 3: Local California number (Pass)
+        Actions: 1. As a user, I want to confirm a local contact number, so I open Verilet, go to /check, set State to CA and check numbers with area codes 831, 408 and 650
+        Expected: 2. Verilet returns status: "compliant" and flag: null
 
-        Scenario 4: Toll-free number
-        Input: A commercial toll-free phone number beginning with 800, 888, 877, 866, 855, 844, or 833.
-        Action: Student runs the check.
-        Expected: Returns status: "compliant" and flag: null without querying MongoDB. Result: Pass
+        Scenario 4: Toll-free number (Pass)
+        Actions: 1. As a user, I want to check a toll-free contact number, so I use Verilet's /check page to check numbers beginning with 800, 888, 877, 866, 855, 844 and 833
+        Expected: 2. Verilet returns status: "compliant" and flag: null without querying MongoDB
 
-        Scenario 5: Out-of-state number
-        Input: A phone number with an out-of-state area code, such as 305, 212, 512, or 206.
-        Action: Student runs the check against California.
-        Expected: Returns status: "warning" and flag: "NON_LOCAL_AREA_CODE" when evaluated against California. Result: Pass
+        Scenario 5: Out-of-state number (Pass)
+        Actions: 1. As a user, I want to know if a number is non-local, so I use Verilet to check area codes 305, 212, 512 and 206 against CA
+        Expected: 2. Verilet returns status: "warning" and flag: "NON_LOCAL_AREA_CODE"
 
-        Scenario 6: Phone number normalization
-        Input: Formatted inputs such as (831) 555-0199, +1 831 555 0199, and 831.555.0199.
-        Action: Student runs the check.
-        Expected: Phone number normalization correctly handles formatted inputs such as (831) 555-0199, +1 831 555 0199, and 831.555.0199. Result: Pass
+        Scenario 6: Formatted number (Pass)
+        Actions: 1. As a user, I want to paste a number in any common format, so I check (831) 555-0199, +1 831 555 0199 and 831.555.0199 in Verilet
+        Expected: 2. Verilet normalizes and evaluates each correctly
 
-        Scenario 7: Missing or unnormalizable phone
-        Input: Missing phone inputs (undefined, null, or an empty string), or inputs that cannot be normalized to exactly 10 digits.
-        Action: Student runs the check.
-        Expected: Missing phone inputs return status: "skipped" and flag: null. Inputs that cannot be normalized to exactly 10 digits also return status: "skipped" and flag: null. Result: Pass
+        Scenario 7: Missing or invalid-length number (Pass)
+        Actions: 1. As a user, I want Verilet to handle incomplete contact details, so I submit an empty phone field and then 555-0199, and run the undefined and null tests
+        Expected: 2. Verilet returns status: "skipped" and flag: null
 
-        Scenario 8: Non-string phone input
-        Input: Non-string inputs, including numbers, booleans, and objects.
-        Action: Student runs the check.
-        Expected: Returns { success: false, error: "Invalid phone input parameter" } without crashing the process. Result: Pass
+        Scenario 8: Non-string input (Pass)
+        Actions: 1. As a user, I want Verilet to stay running when it receives bad data, so I run its tests with a number, boolean and object as the phone input
+        Expected: 2. Verilet returns { success: false, error: "Invalid phone input parameter" } without crashing
 
-        Scenario 9: Missing mapping or database failure
-        Input: Missing state mappings and MongoDB query failures.
-        Action: Student runs the check.
-        Expected: Returns a failure envelope without producing unhandled exceptions. Result: Pass
+        Scenario 9: Missing state mapping or database failure (Not verified)
+        Actions: 1. As a user, I want Verilet to fail safely, so I check a number against an unseeded state such as OH, then check a California number while the test database query is forced to fail
+        Expected: 2. Verilet returns a failure envelope with no unhandled exceptions
 
-        Scenario 10: Target state handling
-        Input: A lowercase target state, and no target state.
-        Action: Student runs the check.
-        Expected: The target state is normalized to uppercase before the database query, and California (CA) is used as the default target state when no target state is supplied. Result: Pass
+        Scenario 10: State normalization and default (Not verified)
+        Actions: 1. As a user, I want Verilet to apply the right state, so I check an 831 number with State entered as "ca", then again with no state
+        Expected: 2. Verilet queries using "CA" both times
 
-        Scenario 11: International number
-        Input: An international phone number provided with a leading + and a non-U.S. country calling code.
-        Action: Student runs the check.
-        Expected: Returns status "warning" and flag "INTERNATIONAL_PHONE_NUMBER". The number is not evaluated against the U.S. state area-code mappings. Result: Pass
+        Scenario 11: International number (Pass)
+        Actions: 1. As a user, I want to know if a contact number is international, so I check +44 20 7946 0958 and +61 2 9374 4000 in Verilet
+        Expected: 2. Verilet returns status: "warning" and flag: "INTERNATIONAL_PHONE_NUMBER" without comparing against U.S. area codes
 
-        Scenario 12: Spelled-out phone number
-        Input: A description containing at least seven decoded phone digits, at least two spelled-out number words, and a majority of digits contributed by spelled-out number words, such as eight three one five five five zero one nine nine.
-        Action: Student runs the check.
-        Expected: Returns status violation and flag OBFUSCATED_CONTACT, with the matched snippet provided as evidence. Result: Pass
+                Scenario 12: Spelled-out number (Pass)
+        Actions: 1. As a user, I want to know if a listing hides a phone number in words, so I open Verilet, go to /check, enter "Text eight three one five five five zero one nine nine" as the description and click "Check"
+        Expected: 2. Verilet returns status "violation" and flag OBFUSCATED_CONTACT, with the matched snippet as evidence
 
-        Scenario 13: Mixed words and digits
-        Input: A description containing a sequence of spelled-out and numeric digits separated by spaces or punctuation, such as eight three one - five five five - 0199.
-        Action: Student runs the check.
-        Expected: Returns status violation and flag OBFUSCATED_CONTACT when the sequence meets the detection threshold. Result: Pass
+        Scenario 13: Mixed words and digits (Pass)
+        Actions: 1. As a user, I want to catch a number that mixes words and digits, so I use Verilet to check "Call eight three one - five five five - 0199"
+        Expected: 2. Verilet returns status "violation" and flag OBFUSCATED_CONTACT
 
-        Scenario 14: Compound number words
-        Input: A description containing compound number words, such as eight thirty one, five fifty five, or sequences connected by "and" (including "thirty and one").
-        Action: Student runs the check.
-        Expected: Returns status violation when the decoded sequence meets the detection threshold. Result: Pass
+        Scenario 14: Compound number words (Pass)
+        Actions: 1. As a user, I want to catch a number written with compound words, so I use Verilet to check "eight thirty one, five fifty five, zero one nine nine" and "eight thirty and one, five fifty and five, zero one nine nine"
+        Expected: 2. Verilet returns status "violation" for each
 
-        Scenario 15: Leetspeak
-        Input: A description containing leetspeak character substitutions in a phone-shaped pattern, such as 831-555-O199 or 83I-555-0199.
-        Action: Student runs the check.
-        Expected: Returns status violation and flag OBFUSCATED_CONTACT. Result: Pass
+        Scenario 15: Leetspeak number (Pass)
+        Actions: 1. As a user, I want to catch letters substituted for digits, so I use Verilet to check "831-555-O199" and "83I-555-0199"
+        Expected: 2. Verilet returns status "violation" and flag OBFUSCATED_CONTACT for each
 
-        Scenario 16: Normal prose with number words
-        Input: Natural descriptive prose containing number words, such as two bedrooms in three weeks or five minutes walk to campus.
-        Action: Student runs the check.
-        Expected: Returns status compliant and flag null. Result: Pass
+        Scenario 16: Natural prose (Pass)
+        Actions: 1. As a user, I want normal listing descriptions to be left alone, so I use Verilet to check "two bedrooms in three weeks" and "five minutes walk to campus"
+        Expected: 2. Verilet returns status "compliant" and flag: null
 
-        Scenario 17: Phone number plus one number word
-        Input: A numeric phone number followed by a single unrelated number word, such as "Call 831-555-0199, one of our agents will help".
-        Action: Student runs the check.
-        Expected: Does not trigger an obfuscation violation. Result: Pass
+        Scenario 17: Numeric phone number followed by a number word (Pass)
+        Actions: 1. As a user, I want an ordinary phone number not to be treated as disguised, so I use Verilet to check "Call 831-555-0199, one of our agents will help"
+        Expected: 2. Verilet does not report an obfuscation violation
 
-        Scenario 18: Date plus one number word
-        Input: A date followed by a single unrelated number word, such as "Available 12/01/2025, one bedroom left".
-        Action: Student runs the check.
-        Expected: Does not trigger an obfuscation violation. Result: Pass
+        Scenario 18: Date followed by a number word (Pass)
+        Actions: 1. As a user, I want availability dates not to be mistaken for phone numbers, so I use Verilet to check "Available 12/01/2025, one bedroom left"
+        Expected: 2. Verilet does not report an obfuscation violation
 
-        Scenario 19: Extracting a phone number
-        Input: Description text with, or without, a commonly formatted phone number.
-        Action: Call extractPhoneFromDescription(description).
-        Expected: Extracts the first standard numeric 10-digit phone number candidate from description text, including commonly formatted phone numbers, or returns null when no qualifying phone number is found. Result: Pass
+        Scenario 19: Phone number extraction (Pass)
+        Actions: 1. As a user, I want Verilet to find the phone number in a description, so I run extractPhoneFromDescription tests with a plain 10-digit number, a formatted number and text with no number
+        Expected: 2. Verilet returns the phone number candidate for the first two and null for the third
 
-        Scenario 20: Missing description
-        Input: Missing descriptions (undefined, null, empty strings, or whitespace-only strings).
-        Action: Student runs the check.
-        Expected: Returns status skipped and flag null. Result: Pass
+        Scenario 20: Missing description (Pass)
+        Actions: 1. As a user, I want Verilet to handle a listing with no description, so I submit empty and whitespace-only descriptions and run the undefined and null tests
+        Expected: 2. Verilet returns status "skipped" and flag: null
 
-        Scenario 21: Non-string description
-        Input: Non-string inputs, including numbers, booleans, and objects.
-        Action: Student runs the check.
+        Scenario 21: Non-string description (Pass)
+        Actions: 1. As a user, I want Verilet to stay running when it receives bad data, so I run its tests with a number, boolean and object as the description
+        Expected: 2. Verilet returns { success: false, error: 'Invalid description input parameter' } without crashing
 
-        Expected: Returns { success: false, error: 'Invalid description input parameter' } without crashing the process. Result: Pass
-        Scenario 22: Obfuscated scam samples
-        Input: At least four distinct obfuscated scam description samples.
-        Action: Student runs the check on each.
-        Expected: The service supports at least four distinct obfuscated scam description samples and correctly identifies their disguised phone-number patterns. Result: Pass
+        Scenario 22: Multiple scam samples (Pass)
+        Actions: 1. As a user, I want Verilet to catch different disguise styles, so I check the spelled-out, mixed, compound and leetspeak samples from Scenarios 12–15
+        Expected: 2. Verilet identifies the disguised phone number in all four
 
-        Scenario 23: Clean samples
-        Input: At least three distinct clean descriptive prose samples, plus the date and numeric-phone false-positive examples.
-        Action: Student runs the check on each.
-        Expected: The service does not flag at least three distinct clean descriptive prose samples and correctly handles the date and numeric-phone false-positive examples. Result: Pass
+        Scenario 23: Multiple clean samples (Pass)
+        Actions: 1. As a user, I want to trust that clean listings aren't flagged, so I use Verilet to check "two bedrooms in three weeks", "five minutes walk to campus", "one bathroom, two closets, quiet street" and the examples from Scenarios 17 and 18
+        Expected: 2. Verilet flags none of them for obfuscation
 
-        Unit Tests:
-        Found in server\tests in Main Branch
+                Unit Tests:
+                Found in server\tests in Main Branch
 
 - User Story 17: As a student renter, I want to verify that a rental company or property management agency is an officially registered business, so that I don't send money or personal details to a fake entity.
 
         System Tests:
 
-        Scenario 1: Matching company
-        Input: A successful 200 response with matching company data.
-        Action: Student runs the business check.
-        Expected: Returns { success: true, data: company }. Result: Pass
+        Scenario 1: Registered company is found (Pass)
+        Actions: 1. As a student renter, I want to verify a rental company is registered, so I use Verilet to look up "Pacific Coast Rentals LLC" with a mocked 200 response containing a match, including a case where current_status is null or missing
+        Expected: 2. Verilet returns { success: true, data: company } with the first match's name, company number, jurisdiction code and status unchanged, calling fetch once
 
-        Scenario 2: Empty companies list
-        Input: A successful 200 response with an empty companies list.
-        Action: Student runs the business check.
-        Expected: Returns { success: true, data: null }. Result: Pass
+        Scenario 2: No matching company (Pass)
+        Actions: 1. As a student renter, I want to know when no registration is found, so I use Verilet to look up a name where the mocked 200 response has an empty companies list, or is missing results or companies
+        Expected: 2. Verilet returns { success: true, data: null } without throwing
 
-        Scenario 3: Invalid or blank query
-        Input: Invalid or blank query strings.
-        Action: Student runs the business check.
-        Expected: Returns { success: true, data: null } without calling fetch. Result: Pass
+        Scenario 3: Invalid or blank company name (Pass)
+        Actions: 1. As a student renter, I want Verilet to handle a missing company name, so I run its lookup with "", " ", 69, undefined, null and {}
+        Expected: 2. Verilet returns { success: true, data: null } for each and never calls fetch
 
-        Scenario 4: Duplicate calls
-        Input: Duplicate calls for the same normalized name.
-        Action: Student runs the business check twice.
-        Expected: Returns the cached result and only triggers fetch once. Result: Pass
+        Scenario 4: Repeat lookup uses the cache (Pass)
+        Actions: 1. As a student renter, I want repeat checks to reuse earlier results, so I use Verilet to look up "Bay Area Student Housing Group" and then " bay area STUDENT housing group ". I also repeat an empty result, look up a different name, and repeat the first lookup after clearCompanyCache()
+        Expected: 2. The two spellings return identical results with one fetch, and the empty result is also cached. A different name or a cleared cache triggers a new fetch
 
-        Scenario 5: Missing API key
-        Input: OPENCORPORATES_API_KEY is missing.
-        Action: Student runs the business check.
-        Expected: Returns { success: true, data: null, error: 'API_KEY_MISSING' } without dispatching an HTTP request. Result: Pass
+        Scenario 5: API key handling (Pass)
+        Actions: 1. As a student renter, I want Verilet to tell me when it can't check a company, so I run a lookup with the API key unset and then empty. I also run it with both options.apiKey and the environment key set, then with only the environment key
+        Expected: 2. With no key, Verilet returns { success: true, data: null, error: 'API_KEY_MISSING' } without calling fetch. options.apiKey is used when both are set; otherwise the environment key is used
 
-        Scenario 6: Request format
-        Input: A valid company name.
-        Action: Student runs the business check.
-        Expected: Requests are sent to the OpenCorporates search endpoint with jurisdiction_code=us_ca, the API token, the URL-encoded query, and a 5000ms timeout signal. Result: Pass
+        Scenario 6: Request is built correctly (Pass)
+        Actions: 1. As a student renter, I want Verilet to search California business records, so I use it to look up "Smith & Sons Realty" and inspect the mocked request
+        Expected: 2. The request goes to https://api.opencorporates.com/v0.4/companies/search with jurisdiction_code=us_ca, api_token, the name encoded as Smith%20%26%20Sons%20Realty and a 5000ms timeout signal
 
-        Scenario 7: Rate limit
-        Input: An HTTP 429 rate limit response.
-        Action: Student runs the business check.
-        Expected: Returns { success: false, data: null, error: 'RATE_LIMITED' }. Result: Pass
+        Scenario 7: Rate limit reached (Pass)
+        Actions: 1. As a student renter, I want to know when the search limit is reached, so I run a Verilet lookup with a mocked HTTP 429, then repeat it with a mocked 200
+        Expected: 2. The first returns { success: false, data: null, error: 'RATE_LIMITED' }. The second fetches again and returns the company
 
-        Scenario 8: Timeouts and other failures
-        Input: A timeout, 401/403, 404, other non-2xx (such as 500 or 503), a 200 with a malformed body, or any other failure.
-        Action: Student runs the business check.
-        Expected: Timeouts and other failures abort cleanly, never throw, and are not cached. Each returns { success: false, data: null, error } where error is one of: 'TIMEOUT' (requests longer than 5000ms), 'UNAUTHORIZED' (401/403), 'NOT_FOUND' (404), 'UPSTREAM_ERROR' (other non-2xx, such as 500 or 503), 'INVALID_RESPONSE' (200 with a malformed body), or 'NETWORK_ERROR' (any other failure). Result: Pass
+        Scenario 8: Timeouts and other failures (Pass)
+        Actions: 1. As a student renter, I want a failed check to be reported clearly, so I run Verilet lookups with a mocked TimeoutError, AbortError, HTTP 401, 403, 404, 500, 503, malformed 200 body and generic Error, repeating each with a mocked 200
+        Expected: 2. Verilet returns { success: false, data: null, error } without throwing, with these codes:
+
+        TimeoutError or AbortError: TIMEOUT
+        401 or 403: UNAUTHORIZED
+        404: NOT_FOUND
+        500 or 503: UPSTREAM_ERROR
+        Malformed 200: INVALID_RESPONSE
+        Generic Error: NETWORK_ERROR
+
+        Each repeat call fetches again, showing the failure wasn't cached.
 
         Unit Tests:
         Found in server/tests path in Main Branch
@@ -756,55 +735,45 @@ Team: Verilet
 
         System Tests:
 
-        Scenario 1: Share path
-        Input: A finished scan.
-        Action: Call sharePathFor(scan), then readSharedScan on its data.
-        Expected: sharePathFor(scan) returns a path that starts with /shared/ and uses only URL-safe characters, and readSharedScan on its data gives back the shareable fields with the same values. Result: Pass
+        Scenario 1: Share link keeps the result (Pass)
+        Actions: 1. As a student, I want to share my scan result, so I run Verilet's sharePathFor(scan) on a scan whose location contains é and ·, then pass the part after /shared/ to readSharedScan
+        Expected: 2. Verilet returns a URL-safe path matching ^/shared/[A-Za-z0-9_-]+$, and decoding it gives the same shareable values, including é and ·
 
-        Scenario 2: Private fields excluded
-        Input: A share link.
-        Action: Inspect the data in the link.
-        Expected: The data in the link never contains the scan's contact phone, landlord name, description, photos or ID. Result: Pass
+        Scenario 2: Share link leaves out private details (Pass)
+        Actions: 1. As a student, I want to share a result without exposing private details, so I create a Verilet share link and decode its data as JSON
+        Expected: 2. The data has no contactPhone, landlord, description, photos or id keys, and the phone number, landlord name and description text appear nowhere in it
 
-        Scenario 3: Opening a share link while signed out
-        Input: A valid /shared/<data> link.
-        Action: Open it while signed out.
-        Expected: Opening /shared/<data> while signed out shows the listing summary, the rating chip and headline, the score out of 100, every check's title, detail and status, and the day it was checked, with a "Check this listing yourself" link that opens /check with the listing link filled in. Result: Pass
+        Scenario 3: Signed-out visitor views a shared result (Pass)
+        Actions: 1. As a student, I want my future roommates to see why a listing was flagged, so I open Verilet's /shared/<data> link while signed out, then click "Check this listing yourself"
+        Expected: 2. Verilet shows the listing summary, rating chip and headline, score "82 / 100", every check's title, detail and status, and "Checked Nov 20, 2026". The link opens /check with the listing link filled in
 
-        Scenario 4: Shared page behavior
-        Input: A valid /shared/<data> link, signed in or signed out.
-        Action: Open it.
-        Expected: The shared page shows the "Someone shared this result" note, has no Share button and no link to My scans, and shows the same result when signed in. Result: Pass
+        Scenario 4: Shared result is read-only (Pass)
+        Actions: 1. As a student, I want others to view my result without access to my scans, so I open the Verilet share link signed out, then again with loggedIn turned on in the Preview bar
+        Expected: 2. Both views show the same heading and score with the "Someone shared this result" note, and neither has a Share button or My scans link
 
-        Scenario 5: Invalid share link
-        Input: A link whose data isn't URL-safe base64, isn't JSON, or doesn't match the schema (for example a score of 150 or a javascript: listing link).
-        Action: Open it.
-        Expected: Shows "This share link doesn't work" and no result, without crashing. Result: Pass
+        Scenario 5: Broken or tampered link (Pass)
+        Actions: 1. As a student, I want to know when a shared link is invalid, so I open Verilet share links containing not base64!, base64 of {oops, a score of 150 and a javascript: listing link
+        Expected: 2. readSharedScan returns null, and Verilet shows "This share link doesn't work" with no score and no crash
 
-        Scenario 6: Share with navigator.share
-        Input: A results page in a browser with navigator.share.
-        Action: Press Share.
-        Expected: With navigator.share, pressing Share on the results page opens the share sheet with the title "Verilet result", the one-line summary, and a link whose path opens the same result through readSharedScan, and the button reads "Shared". Result: Pass
+                Scenario 6: Share through the share sheet (Pass)
+        Actions: 1. As a student, I want to send my result to others, so I open a Verilet results page where navigator.share is available and press "Share result"
+        Expected: 2. Verilet opens the share sheet once with the title "Verilet result", the one-line summary and a link that readSharedScan decodes to the same result. The button reads "Shared"
 
-        Scenario 7: Closing the share sheet
-        Input: The share sheet is open.
-        Action: Close it without sharing.
-        Expected: Closing the share sheet leaves the button reading "Share result", announces nothing, and copies nothing. Result: Pass
+        Scenario 7: Close the share sheet (Pass)
+        Actions: 1. As a student, I want to cancel sharing, so I press "Share result" in Verilet and close the share sheet (mocked as an AbortError)
+        Expected: 2. The button still reads "Share result", nothing is announced and nothing is copied
 
-        Scenario 8: Share without navigator.share
-        Input: A results page in a browser without navigator.share.
-        Action: Press Share.
-        Expected: Without navigator.share, pressing Share copies the summary and the share link on its own line, and the button reads "Copied". Result: Pass
+        Scenario 8: Copy when there is no share sheet (Pass)
+        Actions: 1. As a student, I want to share even without a share sheet, so I open a Verilet results page without navigator.share and press "Share result"
+        Expected: 2. Verilet copies the summary with the share link on a new line, and the button reads "Copied"
 
-        Scenario 9: Sharing and copying both fail
-        Input: Both sharing and copying fail.
-        Action: Press Share.
-        Expected: The button reads "Couldn't share", and the page doesn't crash. Result: Pass
+        Scenario 9: Sharing and copying both fail (Pass)
+        Actions: 1. As a student, I want to know if my result couldn't be shared, so I press "Share result" in Verilet with navigator.share rejecting with a TypeError and writeText also rejecting
+        Expected: 2. The button reads "Couldn't share", the result stays on screen and the page doesn't crash
 
-        Scenario 10: Share from My scans
-        Input: A saved scan on My scans.
-        Action: Press the row's Share button.
-        Expected: On My scans, a row's Share button shares that row's scan, reads the status, and the live region announces it with the listing's title; the status is gone after two seconds. Result: Pass
+        Scenario 10: Share from My scans (Pass)
+        Actions: 1. As a student, I want to share a saved scan, so I go to /scans in Verilet, press "Share" on a scan's row and wait two seconds
+        Expected: 2. Verilet shares that scan's link, the button reads "Shared" and the live region announces "Shared the result for <title>". After two seconds the status is gone and the button reads "Share" again
 
         Unit Tests:
         Found in server/tests path in Main Branch
@@ -814,96 +783,77 @@ Team: Verilet
 
         System Tests:
 
-        Scenario 1: Address match
-        Input: An address that appears on a site that is not blocked.
-        Action: Student runs the check.
-        Expected: Returns that listing in matches with its URL, site name, title, and matchedBy: ['address']. Result: Pass
+        Scenario 1: Listing found by address (Pass)
+        Actions: 1. As a student, I want to know where else a home is listed, so I use Verilet's search with an address and no photos, with Firecrawl mocked to return one zillow.com result
+        Expected: 2. Verilet returns one match with its URL, site zillow.com, title and matchedBy: ['address'], with failedSources: []
 
-        Scenario 2: Five or more address matches
-        Input: An address search that finds 5 or more qualifying listings.
-        Action: Student runs the check.
-        Expected: The first 5 are returned and the photo search is not run. Result: Pass
+        Scenario 2: Address search finds enough listings (Pass)
+        Actions: 1. As a student, I want a short list of copies, so I use Verilet to search a listing with photos where the address search finds 6 qualifying results
+        Expected: 2. Verilet returns the first 5 in order and does not run the photo search
 
-        Scenario 3: Photo search fills the gap
-        Input: An address search that finds fewer than 5, with listing photos.
-        Action: Student runs the check.
-        Expected: The photo search runs on at most the first 5 photos and adds its matches until there are 5. A listing found by both searches appears once with
-        matchedBy: ['address', 'photo']. Result: Pass
+        Scenario 3: Photo search fills the list (Pass)
+        Actions: 1. As a student, I want photos to help find more copies, so I use Verilet to search with 6 photos where the address search finds 2 results and the photo search finds 5, including one duplicate with a query string
+        Expected: 2. Verilet searches only the first 5 photos and returns 5 matches. The duplicate appears once with matchedBy: ['address', 'photo']
 
-        Scenario 4: Fewer than five total
-        Input: Both searches together find fewer than 5 listings.
-        Action: Student runs the check.
-        Expected: All of them are returned (0 to 4) without an error. Result: Pass
+        Scenario 4: Fewer than 5 listings (Pass)
+        Actions: 1. As a student, I want to see whatever copies exist, so I run Verilet searches that find two different listings in total, then none
+        Expected: 2. Verilet returns 2 matches, then matches: [] with failedSources: [], without errors
 
-        Scenario 5: Blocked sites
-        Input: Craigslist, Pinterest, image-host, and non-Marketplace Facebook results, and results from other sites.
-        Action: Student runs the check.
-        Expected: Craigslist, Pinterest, image-host, and non-Marketplace Facebook results are never returned from either search; results from any other site, including unknown sites, are kept. Result: Pass
+        Scenario 5: Blocked sites are removed (Pass)
+        Actions: 1. As a student, I want only relevant results, so I use Verilet to search with mocked results from Craigslist, Pinterest, image hosts, Facebook groups, Facebook Marketplace, a blog, Trulia and property managers
+        Expected: 2. Verilet drops Craigslist, Pinterest, image hosts and non-Marketplace Facebook pages, and keeps the others, including unknown sites
 
-        Scenario 6: Listing's own URL
-        Input: The listing's own URL (excludeUrl), possibly with a different query string or trailing slash.
-        Action: Student runs the check.
-        Expected: The listing's own URL (excludeUrl) is never returned, even with a different query string or trailing slash. Result: Pass
+        Scenario 6: Listing being checked is excluded (Pass)
+        Actions: 1. As a student, I don't want my own listing counted as a copy, so I use Verilet to search where results include excludeUrl with an added query string and trailing slash
+        Expected: 2. Verilet returns only the other listing
 
-        Scenario 7: Which searches run
-        Input: An address-only listing, a photo-only listing, input with no address and no photos, and a photo that isn't a URL.
-        Action: Student runs the check.
-        Expected: An address-only listing runs only the address search, a photo-only listing runs only the photo search, and input with no address and no photos, or a photo that isn't a URL, is rejected. Result: Pass
+        Scenario 7: Available input decides the search (Pass)
+        Actions: 1. As a student, I want to search with whatever I have, so I give Verilet an address only, a photo only and a blank address with a photo, then no address or photos and an invalid photo URL
+        Expected: 2. Verilet runs only the supported search for valid input. Invalid input is rejected with a ZodError and no network call
 
-        Scenario 8: Search failure or timeout
-        Input: A search that fails or takes longer than 5 seconds.
-        Action: Student runs the check.
-        Expected: It is named in failedSources, the other search still runs when allowed, and the function does not throw. Result: Pass
+        Scenario 8: A search fails (Pass)
+        Actions: 1. As a student, I want results even if one search fails, so I run Verilet with an address search returning 500, a photo search exceeding 5 seconds and a missing FIRECRAWL_API_KEY
+        Expected: 2. Verilet names the failed source in failedSources, runs the other search when allowed and does not throw
 
-        Scenario 9: Incomplete search results
-        Input: A search result that is missing its URL, and result titles containing HTML tags.
-        Action: Student runs the check.
-        Expected: A search result that is missing its URL is skipped without failing the search, and HTML tags are removed from result titles. Result: Pass
+        Scenario 9: Messy search results (Pass)
+        Actions: 1. As a student, I want readable results, so I use Verilet with one result missing a URL and another titled <b>Ocean</b> St rentals
+        Expected: 2. Verilet skips the first and shows the second as "Ocean St rentals"
 
-        Scenario 10: Rent below the reference
-        Input: A listing's rent at least 15% below the reference rent with no contact match, a gap of exactly 15%, a gap of 14%, and a listing rent higher than the reference.
-        Action: Student runs the check.
-        Expected: The result is violation with flag DUPLICATE_LISTING_MISMATCH. A gap of exactly 15% is flagged, a gap of 14% is not, and a listing rent higher than the reference is never flagged. Result: Pass
+        Scenario 10: Rent is much lower than the reference (Pass)
+        Actions: 1. As a student, I want to spot suspiciously cheap listings, so I use Verilet to compare rents of $1700, $1720 and $2400 against a $2000 reference with no contact details
+        Expected: 2. $1700 returns "violation" with DUPLICATE_LISTING_MISMATCH; $1720 and $2400 return "compliant"
 
-        Scenario 11: Reference copies
-        Input: Copies with an MLS number, copies on trusted listing sites, and open-site copies.
-        Action: Student runs the check.
-        Expected: Copies with an MLS number are the reference when present; otherwise trusted listing sites are the reference; open-site copies are never the reference, even when their rent is lower than the listing's. Result: Pass
+        Scenario 11: Trusted copies are the reference (Pass)
+        Actions: 1. As a student, I want comparisons against reliable copies, so I use Verilet to compare MLS, trusted-site and open-site copies
+        Expected: 2. Verilet uses MLS copies first, then trusted sites, and never open sites. It skips when only open copies exist and marks scraped copies mls, portal or open
 
-        Scenario 12: Reference rent
-        Input: Reference copies with rent ranges, a different bedroom count, or a for_sale, sold, or off_market type.
-        Action: Student runs the check.
-        Expected: The reference rent is the median of the reference copies' rents, using the lowest rent of a range, and copies with a different bedroom count or a for_sale, sold, or off_market type are left out of the comparison. Result: Pass
+        Scenario 12: Median reference rent (Pass)
+        Actions: 1. As a student, I want a fair comparison, so I use Verilet with copies at $1900, $2000 and $3000, a $2000–$3500 range, a 2-bedroom copy and a for-sale copy
+        Expected: 2. The median is $2000, the range counts as $2000, and the 2-bedroom and for-sale copies are ignored for a 1-bedroom listing
 
-        Scenario 13: Phone mismatch
-        Input: The listing and the reference copies have phones, and the listing phone matches none of them; the same phone written in a different format.
-        Action: Student runs the check.
-        Expected: A listing phone that matches none of them is reported in the message as a contact mismatch but is not flagged (compliant, flag: null) unless the rent is also 15% or more below the reference, and the same phone written in a different format is not a mismatch. Result: Pass
+        Scenario 13: Phone does not match (Pass)
+        Actions: 1. As a student, I want to know if the phone differs from other copies, so I use Verilet to compare different and differently formatted phone numbers, then a different phone with $1700 rent against $2000
+        Expected: 2. A different phone alone is reported but stays "compliant". Formatting differences are not mismatches. With the lower rent, the result is "violation" and mentions both
 
-        Scenario 14: Email comparison
-        Input: The listing or the reference copies have no phone; emails on a different domain, a free email domain, or the same company domain.
-        Action: Student runs the check.
-        Expected: Emails are compared instead: a different address on a different domain or on a free email domain is reported as a mismatch (not flagged on its own), and a different address on the same company domain is not a mismatch. Result: Pass
+        Scenario 14: Email comparison (Pass)
+        Actions: 1. As a student, I want emails compared when phones are unavailable, so I use Verilet to compare different-domain, same-company-domain and different Gmail addresses
+        Expected: 2. Different-domain and Gmail addresses are reported as mismatches without a flag. The same company domain is not a mismatch
 
-        Scenario 15: Matching contact
-        Input: The listing's phone or email matches a reference copy; or no contact can be compared and the rent agrees.
-        Action: Student runs the check.
-        Expected: The result is compliant with flag: null even if the rent is 15% or more below the reference; it is also compliant when no contact can be compared and the rent agrees. Result: Pass
+        Scenario 15: Contact matches or rent agrees (Pass)
+        Actions: 1. As a student, I want legitimate copies not to be flagged, so I use Verilet with a matching phone or company email domain, including 20% lower rent, and with matching rent and no contacts
+        Expected: 2. Verilet returns "compliant" with flag: null, and mentions the lower rent in the matching-phone case
 
-        Scenario 16: Nothing to compare
-        Input: No copies found, a failed copy search, only open-site copies, or no comparable copy.
-        Action: Student runs the check.
-        Expected: The result is skipped with flag: null and a reason-specific message. Result: Pass
+        Scenario 16: Copies cannot be compared (Pass)
+        Actions: 1. As a student, I want to know why a comparison wasn't possible, so I run Verilet with a failed search, no copies, only open copies and only copies with a different bedroom count
+        Expected: 2. Each returns "skipped", flag: null and its own reason
 
-        Scenario 17: Scraping copies
-        Input: Matches where a scrape fails, times out after 15 seconds, or returns malformed data, and fields in unexpected forms (a reversed rent range, a numeric bedroom count, an unknown listing type).
-        Action: Call checkListingCopies.
-        Expected: checkListingCopies scrapes every match with Firecrawl JSON extraction in parallel; a scrape that fails, times out after 15 seconds, or returns malformed data is left out without stopping the others, a field in an unexpected form (a reversed rent range, a numeric bedroom count, an unknown listing type) is cleaned up instead of dropping the copy, and the function does not throw. Result: Pass
+        Scenario 17: Copy scraping fails (Pass)
+        Actions: 1. As a student, I want one bad page not to stop my check, so I run Verilet with a 500 response, a 15-second timeout, a valid copy, malformed data and a missing API key
+        Expected: 2. Verilet scrapes matches in parallel, leaves out failed or malformed copies and cleans unexpected fields. Without a key it returns "skipped" without calling Firecrawl. Nothing throws
 
-        Scenario 18: Invalid input
-        Input: A non-positive rent, an unknown bedroom value, or an invalid email.
-        Action: Student runs the check.
-        Expected: Rejected with a ZodError and makes no network call. Result: Pass
+        Scenario 18: Invalid listing input (Pass)
+        Actions: 1. As a student, I want bad input rejected, so I give Verilet rents of 0 and -100, bedrooms '7' and email not-an-email
+        Expected: 2. Each is rejected with a ZodError and no network call
 
         Unit Tests:
         Found in server/tests path in Main Branch
@@ -912,45 +862,37 @@ Team: Verilet
 
       System Tests:
 
-      Scenario 1: Not signed in
-      Input: A request to any /api/scans route without a signed-in user.
-      Action: Send the request.
-      Expected: Answers HTTP 401 with { "success": false, "error": "Log in to continue." }. Result: Pass
+      Scenario 1: Signed-out request is rejected (Pass)
+        Actions: 1. As a student, I want my saved scans kept private, so I send GET, POST, GET /:id and DELETE /:id requests to Verilet's /api/scans without being signed in
+        Expected: 2. Verilet returns HTTP 401 with { success: false, error: "Log in to continue." } for each and saves nothing
 
-      Scenario 2: Clerk keys not configured
-      Input: CLERK_SECRET_KEY or CLERK_PUBLISHABLE_KEY missing, blank or the wrong kind of key.
-      Action: Send a request to /api/scans.
-      Expected: /api/scans answers HTTP 503 with the error envelope instead of crashing. Result: Pass
+        Scenario 2: Clerk keys are misconfigured (Pass)
+        Actions: 1. As a student, I want Verilet to fail safely when sign-in is misconfigured, so I request GET /api/scans with each Clerk key set to blank, spaces or the wrong kind of key
+        Expected: 2. Verilet returns HTTP 503 with success: false and an error message, without crashing
 
-      Scenario 3: Save a scan
-      Input: A valid body, including a listing /api/evaluate accepts with a null score and SKIPPED checks.
-      Action: POST /api/scans as a signed-in user.
-      Expected: Saves the scan under the signed-in user's ID and answers HTTP 201 with the saved scan, including id and createdAt and leaving out userId. Any listing /api/evaluate accepts can be saved, including one with a null score and SKIPPED checks. Result: Pass
+        Scenario 3: Save a scan (Pass)
+        Actions: 1. As a student, I want to save my scan for later, so I POST a valid scan to Verilet while signed in, then one with only the required fields, a null score and a SKIPPED check
+        Expected: 2. Verilet returns HTTP 201 with id and createdAt, saves each under my user ID and leaves userId out of the response. Missing text returns '', missing payment, deposit and fee return null, and photoCount is 0
 
-      Scenario 4: Invalid scan body
-      Input: A body with a missing, invalid or unknown field.
-      Action: POST /api/scans.
-      Expected: Answers HTTP 400 with details naming the field, and saves nothing. Result: Pass
+        Scenario 4: Invalid scan is not saved (Pass)
+        Actions: 1. As a student, I want bad data rejected, so I POST scans to Verilet with a missing rent, javascript: link, unknown payment, negative deposit, score of 101, MAYBE check status and extra userId
+        Expected: 2. Verilet returns HTTP 400 with details naming the field and saves nothing
 
-      Scenario 5: List scans
-      Input: A signed-in user with saved scans, and other users' scans.
-      Action: GET /api/scans.
-      Expected: Returns only the signed-in user's scans, newest first, and at most 100 of them. Result: Pass
+        Scenario 5: View my saved scans (Pass)
+        Actions: 1. As a student, I want to look back at my scans, so I request GET /api/scans from Verilet after saving scans under two users, then as a user with 101 scans
+        Expected: 2. Verilet returns only the signed-in user's scans, newest first, with at most 100
 
-      Scenario 6: Get one scan
-      Input: The owner's scan, another user's scan, an unknown ID, and a malformed ID.
-      Action: GET /api/scans/:id.
-      Expected: Returns a scan to its owner, and answers HTTP 404 for another user's scan, an unknown ID or a malformed ID. Result: Pass
+        Scenario 6: Open one saved scan (Pass)
+        Actions: 1. As a student, I want only myself to open my scan, so I request it from Verilet as its owner and as another user, then request an unknown ID and a malformed ID
+        Expected: 2. The owner gets HTTP 200 with the scan. The other three requests get HTTP 404
 
-      Scenario 7: Delete a scan
-      Input: The owner's scan, another user's scan, and an unknown ID.
-      Action: DELETE /api/scans/:id.
-      Expected: Removes the owner's scan, and answers HTTP 404 for another user's scan or an unknown ID without deleting anything. Result: Pass
+        Scenario 7: Delete a saved scan (Pass)
+        Actions: 1. As a student, I want to remove scans I no longer need, so I try to delete my scan as another user, delete an unknown ID, then delete my scan as myself
+        Expected: 2. The first two return HTTP 404 and delete nothing. The owner's request returns HTTP 200 with { id } and removes the scan
 
-      Scenario 8: Database failure
-      Input: The database fails.
-      Action: POST /api/scans and GET /api/scans.
-      Expected: Both answer HTTP 500 with the error envelope instead of crashing. Result: Pass
+        Scenario 8: Database failure (Pass)
+        Actions: 1. As a student, I want to know when saving or loading fails, so I send POST and GET requests to Verilet's /api/scans with the mocked database throwing errors
+        Expected: 2. Verilet returns HTTP 500 with "We couldn't save that scan." and "We couldn't load your scans." without crashing
 
       Unit Tests:
       Found in server/tests path in Main Branch
@@ -959,65 +901,93 @@ Team: Verilet
 
         System Tests:
 
-        Scenario 1: Valid listing payload
-        Input: A valid listing payload.
-        Action: POST /api/evaluate.
-        Expected: Accepts it and returns HTTP 200 with standard envelope { success: true, data: { rawChecks } } containing keyed results for all 9 checkers. Result: Pass
+        Scenario 1: Valid listing is evaluated (Pass)
+        Actions: 1. As a student, I want my listing checked, so I send a complete, valid listing to Verilet's POST /api/evaluate
+        Expected: 2. Verilet returns HTTP 200 with success: true and data.rawChecks containing results for all 9 checkers
 
-        Scenario 2: Malformed payload
-        Input: Malformed payloads (e.g., negative rent, invalid URL, or invalid bedroom category).
-        Action: POST /api/evaluate.
-        Expected: Returns HTTP 400 with { success: false, error: 'Validation failed' } and detailed validation issues. Result: Pass
+        Scenario 2: Malformed listing is rejected (Pass)
+        Actions: 1. As a student, I want to know when listing details are invalid, so I send Verilet a negative rent, invalid URL and invalid bedroom category
+        Expected: 2. Verilet returns HTTP 400 with success: false, error: 'Validation failed' and detailed issues
 
-        Scenario 3: Concurrent workers
-        Input: A valid listing payload.
-        Action: POST /api/evaluate.
-        Expected: All 9 worker functions are dispatched concurrently via Promise.allSettled() rather than sequentially. Result: Pass
+        Scenario 3: Checks run at the same time (Pass)
+        Actions: 1. As a student, I want my results without checks waiting on each other, so I run a Verilet evaluation with delayed mock workers and track execution
+        Expected: 2. All 9 workers run concurrently through Promise.allSettled()
 
-        Scenario 4: Worker failure
-        Input: One or more workers throw an unhandled exception or reject.
-        Action: POST /api/evaluate.
-        Expected: The endpoint still returns HTTP 200, isolating the failure and marking those individual checks with fallback { status: 'skipped', flag: null, error: 'WORKER_FAILED' }. Result: Pass
+        Scenario 4: One check fails (Pass)
+        Actions: 1. As a student, I want results even if one check fails, so I run a Verilet evaluation with one worker throwing an exception
+        Expected: 2. Verilet returns HTTP 200, keeps the healthy results and marks the failed check { status: 'skipped', flag: null, error: 'WORKER_FAILED' }
 
-        Scenario 5: Worker timeout
-        Input: A worker hangs or exceeds the 5,000ms timeout.
-        Action: POST /api/evaluate.
-        Expected: The check safely returns fallback { status: 'skipped', flag: null, error: 'WORKER_FAILED' } without delaying other checks or failing the HTTP request. Result: Pass
+        Scenario 5: One check times out (Pass)
+        Actions: 1. As a student, I don't want a stuck check to block my results, so I run a Verilet evaluation with one worker exceeding 5,000ms
+        Expected: 2. Verilet returns HTTP 200 and marks that check skipped with WORKER_FAILED, without delaying the others
 
-        Scenario 6: High risk
-        Input: A listing with multiple high-severity violations (e.g. untraceable cryptocurrency payment and rent < 50% baseline).
-        Action: POST /api/evaluate.
-        Expected: Accumulates points correctly and caps at a maximum score of 100 with rating HIGH. Result: Pass
+        Scenario 6: High risk (Pass)
+        Actions: 1. As a student, I want serious warning signs reflected in the rating, so I run Verilet's calculateListingScore with crypto payment, advance fee and rent under 50% of baseline
+        Expected: 2. Verilet caps the score at 100 with rating HIGH
 
-        Scenario 7: Low risk
-        Input: A listing with compliant checks and no violations.
-        Action: POST /api/evaluate.
-        Expected: Receives a composite score between 0 and 39 with rating LOW. Result: Pass
+        Scenario 7: Low risk (Pass)
+        Actions: 1. As a student, I want a compliant listing rated low, so I score fully compliant results in Verilet
+        Expected: 2. The score is 0, the rating is LOW and all checks are OK
 
-        Scenario 8: Medium risk
-        Input: A listing with moderate risk violations (e.g. out-of-state area code and non-compliant security deposit between 1x and 2x rent).
-        Action: POST /api/evaluate.
-        Expected: Calculates a composite score between 40 and 69 with rating MEDIUM. Result: Pass
+        Scenario 8: Medium risk (Pass)
+        Actions: 1. As a student, I want moderate warning signs shown, so I score an out-of-state area code, a deposit between 1x and 2x rent and an excessive fee in Verilet
+        Expected: 2. The score is 40 with rating MEDIUM
 
-        Scenario 9: Zero-point statuses
-        Input: Checks with status SKIPPED, OK, or UNKNOWN (including worker failure fallbacks).
-        Action: POST /api/evaluate.
-        Expected: They strictly contribute 0 points to the composite score. Result: Pass
+        Scenario 9: Non-flagged checks add no points (Pass)
+        Actions: 1. As a student, I don't want missing information counted against a listing, so I score SKIPPED, OK, UNKNOWN and failed-worker results in Verilet
+        Expected: 2. Each has scoreImpact: 0 and the total is unaffected
 
-        Scenario 10: Insufficient data
-        Input: Fewer than 3 checks have sufficient evaluable data (including the all-skipped edge case).
-        Action: POST /api/evaluate.
-        Expected: The engine returns score: null, rating INSUFFICIENT_DATA, and a summary explaining that at least 3 checks are required. Result: Pass
+        Scenario 10: Not enough data (Pass)
+        Actions: 1. As a student, I want to know when there isn't enough to rate, so I score results with 0, 1 and 2 evaluable checks in Verilet
+        Expected: 2. Verilet returns score: null, INSUFFICIENT_DATA and a summary saying at least 3 checks are required
 
-        Scenario 11: Enough data, no violations
-        Input: 3 or more checks are evaluated without violations.
-        Action: POST /api/evaluate.
-        Expected: A numeric score of 0 and rating LOW are returned rather than INSUFFICIENT_DATA. Result: Pass
+        Scenario 11: Three clean checks (Pass)
+        Actions: 1. As a student, I want a rating once enough checks run, so I score 3 compliant and 6 skipped checks in Verilet
+        Expected: 2. The score is 0 with rating LOW
 
-        Scenario 12: Check fields
-        Input: The returned checks array.
-        Action: Inspect each check.
-        Expected: Each check in the returned checks array includes valid id, title, status (FLAG | UNKNOWN | OK | SKIPPED), scoreImpact, detail, and optional evidence. Result: Pass
+        Scenario 12: Complete check details (Pass)
+        Actions: 1. As a student, I want to understand each check, so I inspect all 9 checks returned by Verilet
+        Expected: 2. Each has a valid id, title, status, scoreImpact, detail and evidence (a value or null)
+
+        Scenario 13: Score is included in the response (Pass)
+        Actions: 1. As a student, I want a risk rating for my listing, so I send a valid JSON listing to Verilet with mocked workers
+        Expected: 2. Verilet returns HTTP 200 with score, rating, summary, checks and rawChecks
+
+        Scenario 14: Invalid JSON values (Pass)
+        Actions: 1. As a student, I want bad values rejected, so I send Verilet an invalid URL, non-positive rent and rent as a string
+        Expected: 2. Verilet returns HTTP 400 with 'Validation failed' and details
+
+        Scenario 15: Disguised phone number is scored (Pass)
+        Actions: 1. As a student, I want disguised contact details counted, so I evaluate OBFUSCATED_CONTACT results in Verilet, with and without evidence
+        Expected: 2. Verilet shows FLAG, applies POINTS_OBFUSCATED_CONTACT and shows the evidence or "Area code: <areaCode>"
+
+        Scenario 16: Submit the listing form (Pass)
+        Actions: 1. As a student, I want to check a listing from the form, so I submit valid details and a photo in Verilet
+        Expected: 2. Verilet sends one JSON POST to /api/evaluate without the photo, with an abort signal, and returns a normalized result
+
+        Scenario 17: Loading state (Pass)
+        Actions: 1. As a student, I want to see that my check is running, so I submit Verilet's form and keep the request pending
+        Expected: 2. The gear overlay appears and the inputs, Submit and Autofill are disabled. No overlay appears when idle
+
+        Scenario 18: Reduced motion (Pass)
+        Actions: 1. As a student who prefers less motion, I submit a Verilet check with prefers-reduced-motion: reduce enabled
+        Expected: 2. Verilet shows a static loading indicator
+
+        Scenario 19: View the rating and details (Pass)
+        Actions: 1. As a student, I want to know why I got a rating, so I view a scored Verilet result and open "More details"
+        Expected: 2. The summary card shows the rating chip, title and advice. Details show the summary, score, progress bar and each check's status, detail, evidence and score impact where applicable
+
+        Scenario 20: Insufficient data result (Pass)
+        Actions: 1. As a student, I want an unrated listing shown clearly, so I submit one in Verilet that returns INSUFFICIENT_DATA
+        Expected: 2. Verilet shows the neutral chip and explanation, with no "More details", "Share result" or score. The scan isn't saved or listed
+
+        Scenario 21: Evaluation request fails (Pass)
+        Actions: 1. As a student, I want to retry a failed check, so I submit in Verilet with a mocked network error, timeout and HTTP 500
+        Expected: 2. Loading clears, my entries remain, Submit is enabled and a retry alert appears
+
+        Scenario 22: Saved results reload (Pass)
+        Actions: 1. As a student, I want saved ratings to reopen correctly, so I save and load a scan with a skipped check, a legacy scan and an unrated scan in Verilet
+        Expected: 2. The scored and legacy scans load with defaults filled in, and the unrated scan is excluded
 
         Unit Tests:
         Found in server/tests path in Main Branch

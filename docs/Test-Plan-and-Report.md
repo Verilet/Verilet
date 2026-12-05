@@ -803,11 +803,11 @@
 
       System Tests:
 
-      Scenario 1: Signed-out user can't see saved scans (Not verified)
+      Scenario 1: Signed-out user can't see saved scans (Pass)
         Actions: 1. While signed out, go to /scans
         Expected: 2. User should be sent to the home page and see no saved scans
 
-        Scenario 2: Sign-in is set up incorrectly (Pass, unit test only)
+        Scenario 2: Sign-in is set up incorrectly (Pass)
         Actions: 1. Try to view saved scans while sign-in is set up incorrectly
         Expected: 2. An error is reported without crashing
 
@@ -850,93 +850,93 @@
         and How does the landlord ask for payment? = Check or money order. Scenarios marked
         "unit test only" are run with the User Story 70 tests.
 
-        Scenario 1: User checks a valid listing (Not verified)
+        Scenario 1: User checks a valid listing (Pass)
         Actions: 1. Click "Check listing"; 2. open "More details"
         Expected: 3. User should see a rating and the results of all 9 checks
 
-        Scenario 2: User enters invalid details (Not verified)
+        Scenario 2: User enters invalid details (Pass)
         Actions: 1. Fill in Monthly rent = -5 and Listing link = not-a-url, then click "Check listing"
         Expected: 2. User should see errors for the invalid fields, and the check does not run
 
-        Scenario 3: Checks run at the same time (Pass, unit test only)
+        Scenario 3: Checks run at the same time (Pass)
         Actions: 1. Run a check where every check is delayed
         Expected: 2. The checks run together instead of one after another
 
-        Scenario 4: One check fails (Pass, unit test only)
+        Scenario 4: One check fails (Pass)
         Actions: 1. Run a check where one check fails
         Expected: 2. The other results are still shown and the failed one is skipped
 
-        Scenario 5: One check is too slow (Pass, unit test only)
+        Scenario 5: One check is too slow (Pass)
         Actions: 1. Run a check where one check takes over 5 seconds
         Expected: 2. It is skipped without holding up the others
 
-        Scenario 6: User checks a high-risk listing (Not verified)
+        Scenario 6: User checks a high-risk listing (Pass)
         Actions: 1. Fill in Monthly rent = 500, payment = Cryptocurrency, Description and messages =
         "Send deposit via Zelle prior to viewing" and click "Check listing"
         Expected: 2. User should see a HIGH risk rating
 
-        Scenario 7: User checks a low-risk listing (Not verified)
+        Scenario 7: User checks a low-risk listing (Pass)
         Actions: 1. Fill in Monthly rent = 4000 and click "Check listing"
         Expected: 2. User should see a LOW risk rating
 
-        Scenario 8: Moderate warning signs (Pass, unit test only)
+        Scenario 8: Moderate warning signs (Pass)
         Actions: 1. Score an out-of-state number, a deposit between 1x and 2x rent and a high fee
         Expected: 2. The score is 40 with a MEDIUM rating
 
-        Scenario 9: Missing information adds no risk (Pass, unit test only)
+        Scenario 9: Missing information adds no risk (Pass)
         Actions: 1. Score checks that passed, were skipped, were unknown or failed
         Expected: 2. None of them adds to the score
 
-        Scenario 10: Not enough information to rate (Pass, unit test only)
+        Scenario 10: Not enough information to rate (Pass)
         Actions: 1. Score a listing where fewer than 3 checks can run
         Expected: 2. No score is given, and the reason is explained
 
-        Scenario 11: Only three checks can run (Pass, unit test only)
+        Scenario 11: Only three checks can run (Pass)
         Actions: 1. Score a listing with 3 passed and 6 skipped checks
         Expected: 2. The score is 0 with a LOW rating
 
-        Scenario 12: User reads each check (Not verified)
+        Scenario 12: User reads each check (Pass)
         Actions: 1. Click "Check listing" and open "More details"
         Expected: 2. User should see a title, status and explanation for each check
 
-        Scenario 13: User sees the overall result (Not verified)
+        Scenario 13: User sees the overall result (Pass)
         Actions: 1. Click "Check listing"
         Expected: 2. User should see the rating, with the score and summary under "More details"
 
-        Scenario 14: Rent that isn't a number (Not verified)
+        Scenario 14: Rent that isn't a number (Pass)
         Actions: 1. Fill in Monthly rent = abc and click "Check listing"
         Expected: 2. User should see an error under Monthly rent, and the check does not run
 
-        Scenario 15: Disguised phone number affects the rating (Not verified)
+        Scenario 15: Disguised phone number affects the rating (Pass)
         Actions: 1. Fill in Description and messages = "Call eight three one - five five five - 0199"
         and click "Check listing"
         Expected: 2. User should see the number flagged, with its effect on the score
 
-        Scenario 16: User submits a listing with a photo (Not verified)
+        Scenario 16: User submits a listing with a photo (Pass)
         Actions: 1. Add a photo and click "Check listing"
         Expected: 2. User should see a result
 
-        Scenario 17: User waits for the result (Not verified)
+        Scenario 17: User waits for the result (Pass)
         Actions: 1. Click "Check listing" and watch the page while it loads
         Expected: 2. User should see the gear animation, with the form and buttons disabled
 
-        Scenario 18: User has reduced motion turned on (Not verified)
+        Scenario 18: User has reduced motion turned on (Pass)
         Actions: 1. Turn on reduced motion and click "Check listing"
         Expected: 2. User should see a loading indicator that doesn't move
 
-        Scenario 19: User views why they got a rating (Not verified)
+        Scenario 19: User views why they got a rating (Pass)
         Actions: 1. Click "Check listing" and open "More details"
         Expected: 2. User should see the score, progress bar, and each check's details and evidence
 
-        Scenario 20: Result without enough information (Pass, unit test only)
+        Scenario 20: Result without enough information (Pass)
         Actions: 1. Show a result that can't be rated
         Expected: 2. An explanation is shown with no score or "Share result", and it isn't saved
 
-        Scenario 21: The check fails (Not verified)
+        Scenario 21: The check fails (Pass)
         Actions: 1. Disconnect from the server and click "Check listing"
         Expected: 2. User should see a retry message, with their entries still filled in
 
-        Scenario 22: User reopens saved results (Pass, unit test only)
+        Scenario 22: User reopens saved results (Pass)
         Actions: 1. Load saved results, including older and unrated ones
         Expected: 2. Rated results open correctly and unrated ones are left out
 

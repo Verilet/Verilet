@@ -2,7 +2,7 @@ local_branch_name="$(git rev-parse --abbrev-ref HEAD)"
 valid_team_branch="^(build|chore|ci|docs|feat|fix|perf|refactor|style|test)\/SCRUM-[0-9]+-[a-zA-Z0-9-]+$"
 valid_task_branch="^task\/(US|SCRUM)-[0-9]+-T-[0-9]+(-[a-zA-Z0-9-]+)?$"
 
-if [[ ! $local_branch_name =~ $valid_team_branch ]] && [[ ! $local_branch_name =~ $valid_task_branch ]] && [[ $local_branch_name != "main" && $local_branch_name != "develop" ]]; then
+if [[ ! $local_branch_name =~ $valid_team_branch ]] && [[ ! $local_branch_name =~ $valid_task_branch ]] && [[ $local_branch_name != "main" ]]; then
     echo "------------------------------------------------------"
     echo "❌ ERROR: Invalid branch name: '$local_branch_name', please rename your branch."
     echo ""

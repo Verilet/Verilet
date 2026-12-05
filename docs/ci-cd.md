@@ -50,8 +50,8 @@ Only staged files are processed, keeping commit times minimal.
 
 Triggers:
 
-- Push to `main` or `develop`.
-- Pull requests targeting `main` or `develop`.
+- Push to `main`.
+- Pull requests targeting `main`.
 - Manual trigger via `workflow_dispatch`.
 
 Concurrency is enabled: pushing a new commit to an active PR automatically cancels older running CI jobs for that branch.

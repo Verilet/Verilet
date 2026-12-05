@@ -61,7 +61,7 @@ Concurrency is enabled: pushing a new commit to an active PR automatically cance
 - Environment: Ubuntu Latest, Node.js 22.
 - Action: Verifies formatting compliance across all client, server, and config files:
   ```bash
-  npx prettier --check "client/src/**/*.{ts,tsx,js,jsx}" "client/tests/**/*.{ts,tsx,js,jsx}" "server/src/**/*.{ts,js}" "server/tests/**/*.{ts,js}" "*.{json,md,yml,yaml}"
+  npx prettier --check "client/src/**/*.{ts,tsx,js,jsx}" "client/tests/**/*.{ts,tsx,js,jsx}" "server/src/**/*.{ts,js}" "server/tests/**/*.{ts,js}" "**/*.{json,md,yml,yaml}"
   ```
 
 #### Job: Client (`client-ci`)

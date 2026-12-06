@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { RatingChip, StatusChip } from '../components/Chip';
 import { scanMeta } from '../lib/format';
 import { RATING_HEADLINE, ratingFromScore, ratingTone } from '../lib/risk';
-import { checkListingStateFor, readSharedScan } from '../lib/shareLink';
+import { checkListingStateFor, readSharedScan, type SharedScan } from '../lib/shareLink';
+import { fetchSharedResult } from '../services/shareService';
 import '../styles/results.css';
 
 /** Formats the day a shared result was checked, e.g. "Nov 20, 2026". */
@@ -23,23 +24,78 @@ function formatCheckedDate(createdAt: string): string {
   return CHECKED_DATE.format(new Date(createdAt));
 }
 
+/** What reading a share link gave: the result, null for a broken link, or 'error' to retry. */
+type ReadOutcome = SharedScan | null | 'error';
+
 /**
- * A result someone shared, opened from a share link. It is read-only: the details are always
- * shown, and there is nothing to share or save. A broken link gets an explanation instead.
+ * A result someone shared, opened from a short link (`/s/:id`, loaded from the server) or a link
+ * that carries the result itself (`/shared/:data`). It is read-only: the details are always shown,
+ * and there is nothing to share or save. A broken or expired link gets an explanation instead.
  *
- * @returns The shared result, or a message that the link doesn't work.
+ * @returns A loading message, the shared result, or a message that the link doesn't work.
  */
 export default function SharedResultView() {
-  const { data = '' } = useParams();
-  const scan = useMemo(() => readSharedScan(data), [data]);
+  const { id, data = '' } = useParams();
+  const link = id === undefined ? `data:${data}` : `id:${id}`;
+  // Bumped by "Try again", to load the same link again.
+  const [attempt, setAttempt] = useState(0);
+  // Reading a link takes a moment. `read.link` records which link (and attempt) `read.outcome`
+  // came from, so opening a different link shows loading instead of the previous result.
+  const [read, setRead] = useState<{ link: string; outcome: ReadOutcome } | null>(null);
+  const current = `${link}#${attempt}`;
 
-  if (!scan) {
+  useEffect(() => {
+    let active = true;
+    const load = id === undefined ? readSharedScan(data) : fetchSharedResult(id);
+    load
+      .then((scan): ReadOutcome => scan)
+      .catch((): ReadOutcome => 'error')
+      .then((outcome) => {
+        if (active) {
+          setRead({ link: current, outcome });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, data, current]);
+
+  if (read?.link !== current) {
+    return (
+      <main className="main main--center">
+        <p className="intro__text" role="status">
+          Loading…
+        </p>
+      </main>
+    );
+  }
+
+  const { outcome } = read;
+  if (outcome === 'error') {
+    return (
+      <main className="main main--center">
+        <div className="intro">
+          <h1 className="intro__title">We couldn&rsquo;t load this result</h1>
+          <p className="intro__text">Check your connection and try again in a moment.</p>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => setAttempt((count) => count + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
+  if (!outcome) {
     return (
       <main className="main main--center">
         <div className="intro">
           <h1 className="intro__title">This share link doesn&rsquo;t work</h1>
           <p className="intro__text">
-            It may have been cut off when it was copied. Ask for the link again.
+            It may have been cut off when it was copied, or it may have expired. Ask for the link
+            again.
           </p>
           <Link to="/check" className="button button--primary">
             Check a listing
@@ -48,6 +104,7 @@ export default function SharedResultView() {
       </main>
     );
   }
+  const scan = outcome;
 
   const rating = ratingFromScore(scan.score);
   const headline = RATING_HEADLINE[rating];

@@ -460,6 +460,7 @@ function App({
         />
         <Route path="/how-it-works" element={<AboutView />} />
         <Route path="/shared/:data" element={<SharedResultView />} />
+        <Route path="/s/:id" element={<SharedResultView />} />
         <Route
           path="/scans"
           element={

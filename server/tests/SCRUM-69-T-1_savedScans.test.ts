@@ -88,7 +88,7 @@ vi.mock('../src/models/savedScan.model.js', async () => {
           ...doc,
           _id: new Types.ObjectId(),
           createdAt: new Date(Date.UTC(2026, 10, 1) + db.clock * 1000),
-        } as StoredScan;
+        } as unknown as StoredScan;
         db.rows.push(row);
         return { toObject: () => ({ ...row }) };
       },

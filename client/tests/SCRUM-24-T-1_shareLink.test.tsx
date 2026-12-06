@@ -23,24 +23,31 @@ const SCAN: ScanResult = {
   description: 'Text me at my private number for a tour.',
   photos: [new File(['x'], 'room.png', { type: 'image/png' })],
   score: 82,
+  rating: 'HIGH',
   checks: [
     {
       id: 'payment',
       title: 'Payment method',
       detail: 'Landlord asks for payment by gift card',
       status: 'FLAG',
+      scoreImpact: 40,
+      evidence: 'gift card',
     },
     {
       id: 'deposit',
       title: 'Security deposit',
       detail: 'Within the legal limit',
       status: 'OK',
+      scoreImpact: 0,
+      evidence: null,
     },
     {
       id: 'landlord',
       title: 'Landlord check',
       detail: "We couldn't look up the landlord yet",
       status: 'UNKNOWN',
+      scoreImpact: 0,
+      evidence: null,
     },
   ],
 };
@@ -55,7 +62,8 @@ const SHAREABLE = {
   securityDeposit: SCAN.securityDeposit,
   applicationFee: SCAN.applicationFee,
   score: SCAN.score,
-  checks: SCAN.checks,
+  // A share link keeps only what each check says, not how it was scored.
+  checks: SCAN.checks.map(({ id, title, detail, status }) => ({ id, title, detail, status })),
   createdAt: SCAN.createdAt,
 };
 

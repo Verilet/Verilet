@@ -111,5 +111,8 @@ jobs:
       - name: API Tests (Vitest)
         run: npm test
 
+      - name: Typecheck (src and tests)
+        run: npm run typecheck
+
       - name: TypeScript Build
         run: npm run build

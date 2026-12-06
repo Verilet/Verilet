@@ -71,7 +71,7 @@ Concurrency is enabled: pushing a new commit to an active PR automatically cance
   1. `npm ci`: Clean dependency installation from lockfile.
   2. `npm run lint`: Verifies ESLint rules and React hooks invariants.
   3. `npm test`: Runs Vitest unit tests.
-  4. `npm run build`: Executes `tsc -b && vite build` to ensure type validity and successful production asset compilation.
+  4. `npm run build`: Executes `tsc -b && vite build` to ensure type validity and successful production asset compilation. `tsc -b` also type-checks `tests/` through `tsconfig.test.json`.
 
 #### Job: Server (`server-ci`)
 
@@ -80,7 +80,8 @@ Concurrency is enabled: pushing a new commit to an active PR automatically cance
   1. `npm ci`: Clean dependency installation from lockfile.
   2. `npm run lint`: Verifies server ESLint rules.
   3. `npm test`: Runs Vitest endpoint and integration tests.
-  4. `npm run build`: Executes `tsc` to verify compilation into `server/dist`.
+  4. `npm run typecheck`: Type-checks `src/` and `tests/` through `tsconfig.test.json` (Vitest strips types without checking them).
+  5. `npm run build`: Executes `tsc` to verify compilation into `server/dist`.
 
 ---
 

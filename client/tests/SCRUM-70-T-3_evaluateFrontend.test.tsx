@@ -361,7 +361,12 @@ describe('SCRUM-70-T-3: Frontend evaluation integration, loading overlay, and di
     await user.click(screen.getByRole('link', { name: 'My scans' }));
     expect(screen.getByText(/You haven’t checked any listings yet\./i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Verilet home' }));
+    // The dashboard (/check) lists recent scans; the logo now goes to the home page instead.
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', {
+        name: 'Check a listing',
+      }),
+    );
     expect(
       screen.getByText(/No scans yet\. Check a listing and it will show up here\./i),
     ).toBeInTheDocument();

@@ -156,21 +156,17 @@ function RequireAccount({ loggedIn, pending, children }: RequireAccountProps) {
 }
 
 /**
- * The page for `/`: the landing page for signed-out visitors. Signed-in visitors have no use for
- * it, so they go on to `/check`, the one page with the listing form, keeping any car transition.
+ * The page for `/`: the landing page, for everyone. The logo links here, so signed-in visitors can
+ * get back to it too; for them it links to their dashboard at `/check`.
  *
  * @param props The route's props.
- * @returns The landing page, a loading message while sign-in is checked, or a redirect.
+ * @returns The landing page, or a loading message while sign-in is checked.
  */
 function RootRoute({ loggedIn, pending }: SignInRouteProps) {
-  const { state } = useLocation();
   if (pending) {
     return <Loading />;
   }
-  if (loggedIn) {
-    return <Navigate to="/check" replace state={state} />;
-  }
-  return <LandingView />;
+  return <LandingView loggedIn={loggedIn} />;
 }
 
 /** Props for the `/check` route. */
@@ -422,7 +418,8 @@ function App({
     goTo('/');
   }
 
-  const warm = !loggedIn;
+  // The landing page keeps its warm look for signed-in visitors too.
+  const warm = !loggedIn || location.pathname === '/';
 
   return (
     <div className={warm ? 'app theme-warm' : 'app'}>

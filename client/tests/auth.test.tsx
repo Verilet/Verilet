@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -203,10 +203,41 @@ describe('header', () => {
     expect(link).toHaveAttribute('aria-current', 'page');
   });
 
-  it('sends a signed-in visitor from / to /check, so the form has one address', async () => {
+  it('shows a signed-in visitor the home page at /, with links back to the dashboard', async () => {
     clerk.session = { ...clerk.session, isSignedIn: true };
     renderAt('/');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Check a rental listing/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/);
+    const main = within(screen.getByRole('main'));
+    for (const link of main.getAllByRole('link', { name: GUIDE.dashboardLabel })) {
+      expect(link).toHaveAttribute('href', '/check');
+    }
+    expect(main.getByRole('link', { name: GUIDE.scansLabel })).toHaveAttribute('href', '/scans');
+    expect(main.queryByRole('link', { name: GUIDE.ctaLabel })).toBeNull();
+  });
+
+  it('takes a signed-in visitor home from the logo, and back to the dashboard from there', async () => {
+    clerk.session = { ...clerk.session, isSignedIn: true };
+    renderAt('/check');
     await screen.findByRole('heading', { level: 1, name: 'Welcome back' });
+
+    fireEvent.click(screen.getByRole('link', { name: 'Verilet home' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Check a rental listing/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/);
+
+    fireEvent.click(
+      within(screen.getByRole('main')).getAllByRole('link', { name: GUIDE.dashboardLabel })[0],
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Welcome back' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('path')).toHaveTextContent('/check');
   });
 

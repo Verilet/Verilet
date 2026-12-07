@@ -75,7 +75,7 @@ _The following 5 user stories were planned for Sprint 2 (and part of the sprint 
    - _Completed in Sprint 2:_ 1 task (`SCRUM-48-T-7`: 3-step explanation layout and wireframes).
    - _Remaining Work / Reason Not Completed:_ The interactive animated road-style route (`SCRUM-48-T-8`) remained in development and rolls over into Sprint 3.
 
-2. **User Story 2: As a student, I want to paste a listing link so that I don't have to spend time typing out information by hand while still having the chance to verify it.**
+2. **User Story 2: As a student, I want to paste a listing link so that I don't have to spend time typing out information by hand.**
    - _Story Points:_ 8 | _Priority Rating:_ 2
    - _Completed in Sprint 2:_ 2 tasks (`SCRUM-3-T-1` [4.0 hrs] and `SCRUM-3-T-2` [6.0 hrs] — 10.0 hrs total).
    - _Remaining Work / Reason Not Completed:_ The frontend URL input component with loading spinner (`SCRUM-3-T-3` [5.0 hrs]) and form redirect/inline review alert (`SCRUM-3-T-4` [5.0 hrs]) roll over into Sprint 3.
@@ -126,7 +126,7 @@ _Computed across all sprints to date (Sprint 1: 14 days, Sprint 2: 14 days; Tota
   $$\frac{36.75\text{ ideal hours}}{28\text{ days}} = 1.31\text{ ideal hours/day}$$
 
 - **Average Fully Completed User Stories per Day (Across All Sprints):**  
-  $$\frac{10\text{ stories (S1)} + 0\text{ stories (S2)}}{28\text{ days}} = \frac{10}{28} = 0.36\text{ stories/day}$$
+  $$\frac{0\text{ stories (S1)} + 0\text{ stories (S2)}}{28\text{ days}} = \frac{0}{28} = 0.00\text{ stories/day}$$
 
 - **Average Completed Work Tasks per Day (Across All Sprints):**  
   $$\frac{10\text{ tasks (S1)} + 4\text{ tasks (S2)}}{28\text{ days}} = \frac{14}{28} = 0.50\text{ task units/day}$$

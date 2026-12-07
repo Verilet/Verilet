@@ -51,12 +51,12 @@
 
 - **Fully Completed User Stories:** **6 user stories**  
   _Explanation:_ In accordance with Verilet's Definition of Done and CSE 115A sprint criteria, a user story is marked completed only when all constituent tasks, acceptance criteria, automated Vitest test suites, and peer code reviews are approved and merged to `main`. In Sprint 3, 6 out of 7 planned user stories achieved 100% completion across both the task and user story levels:
-  1. `SCRUM-3`: Paste listing link to extract details (8 pts · Aubrey Hayes)
-  2. `SCRUM-15`: Fill out simple rental listing form (8 pts · Devarsh Krishnan Jayakrishnan)
-  3. `SCRUM-21`: Flag illegal security deposits & excessive application fees (5 pts · Aubrey Hayes)
-  4. `SCRUM-20`: Confirm property exists and residential zoning (5 pts · Adan Magaña-Bravo)
-  5. `SCRUM-19`: Alert if listing rent is greatly below average price (5 pts · Yifei Peng)
-  6. `SCRUM-48`: Short explanation of how Verilet works (5 pts · Devarsh Krishnan Jayakrishnan)
+  1. `SCRUM-3`: "As a student, I want to paste a listing link so that I don't have to spend time typing out information by hand." (8 pts · Aubrey Hayes)
+  2. `SCRUM-15`: "As a student, I want to fill out a simple form about a rental listing, so I can check if it's a scam." (8 pts · Devarsh Krishnan Jayakrishnan)
+  3. `SCRUM-21`: "As a student, I want illegal deposits and excessive fees automatically flagged, so that I can avoid predatory rental scams." (5 pts · Aubrey Hayes)
+  4. `SCRUM-20`: "As a student renter, I want to confirm that a property really exists and is a genuine residential home, so that I don't waste time or deposit money on scams." (5 pts · Adan Magaña-Bravo)
+  5. `SCRUM-19`: "As a student, I want to be told if the listing is greatly below the average rental price so that I don't fall for a listing that's too good to be true." (5 pts · Yifei Peng)
+  6. `SCRUM-48`: "As a student, I want a short explanation of how Verilet works, so I know what to enter and what my result means." (5 pts · Devarsh Krishnan Jayakrishnan)
 
 - **Tasks Completed from Sprint 3 User Stories (41.0 Ideal Work Hours):**
   1. **`SCRUM-3-T-3`**: Add a listing-link search bar with URL validation, active loading spinner, and autofill integration into the listing form (`client/src/components/ListingForm.tsx`).
@@ -143,7 +143,7 @@ _Computed across all sprints to date (Sprint 1: 14 days, Sprint 2: 14 days, Spri
   $$\frac{77.75\text{ ideal hours}}{42\text{ days}} = 1.85\text{ ideal hours/day}$$
 
 - **Average Fully Completed User Stories per Day (Across All Sprints):**  
-  $$\frac{10\text{ stories (S1)} + 0\text{ stories (S2)} + 6\text{ stories (S3)}}{42\text{ days}} = \frac{16}{42} = 0.38\text{ stories/day}$$
+  $$\frac{0\text{ stories (S1)} + 0\text{ stories (S2)} + 6\text{ stories (S3)}}{42\text{ days}} = \frac{6}{42} = 0.14\text{ stories/day}$$
 
 - **Average Completed Work Tasks per Day (Across All Sprints):**  
   $$\frac{10\text{ tasks (S1)} + 4\text{ tasks (S2)} + 10\text{ tasks (S3)}}{42\text{ days}} = \frac{24}{42} = 0.57\text{ task units/day}$$

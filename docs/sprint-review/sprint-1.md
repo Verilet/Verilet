@@ -47,9 +47,9 @@
 
 ## Work Completed / Not Completed
 
-### User Stories Completed During Sprint 1
+### Tasks Completed During Sprint 1
 
-_The following 10 tickets were completed by the end of Sprint 1 (October 21, 2026):_
+_Sprint 1 contained no product user stories; all work consisted of planning, research, and infrastructure tasks tracked under Epic `SCRUM-5` ("Planning & Project Setup"). The following 10 tasks were completed by the end of Sprint 1 (October 21, 2026):_
 
 1. **[SCRUM-6] Choose product name and team name**
    - _Assignee:_ Team (Collaborative)
@@ -84,7 +84,7 @@ _The following 10 tickets were completed by the end of Sprint 1 (October 21, 202
 
 ---
 
-### User Stories Not Completed During Sprint 1
+### Tasks Not Completed During Sprint 1
 
 _The following items were planned for Sprint 1 but not completed before the October 21 cutoff:_
 
@@ -101,21 +101,26 @@ _The following items were planned for Sprint 1 but not completed before the Octo
 
 ## Work Completion Rate
 
-- **Total User Stories Completed:** 10
+- **Total User Stories Completed:** 0 user stories _(Sprint 1 contained planning, research, and infrastructure tasks under Epic `SCRUM-5`; product user stories start in Sprint 2)_
+- **Total Tasks Completed:** 10 tasks
 - **Total Estimated Ideal Work Hours Completed:** 21.75 hours
 - **Total Days in Sprint 1:** 14 days _(October 7 – October 21, 2026)_
 
 ### Sprint 1 Velocity
 
 - **User Stories Completed per Day:**  
-  $$\frac{10\text{ stories}}{14\text{ days}} = 0.71\text{ stories/day}$$
+  $$\frac{0\text{ stories}}{14\text{ days}} = 0.00\text{ stories/day}$$
+
+- **Tasks Completed per Day:**  
+  $$\frac{10\text{ tasks}}{14\text{ days}} = 0.71\text{ tasks/day}$$
 
 - **Ideal Work Hours Completed per Day:**  
   $$\frac{21.75\text{ hours}}{14\text{ days}} = 1.55\text{ ideal hours/day}$$
 
 ### Multi-Sprint Averages
 
-- **Average User Stories per Day (Across All Sprints):** 0.71 stories/day
+- **Average User Stories per Day (Across All Sprints):** 0.00 stories/day
+- **Average Completed Tasks per Day (Across All Sprints):** 0.71 tasks/day
 - **Average Ideal Work Hours per Day (Across All Sprints):** 1.55 ideal hours/day
 
 ---
@@ -124,6 +129,6 @@ _The following items were planned for Sprint 1 but not completed before the Octo
 
 ![Sprint 1 Burnup Chart](../assets/sprint_1_burnup_chart.svg)
 
-- **Total Planned Scope:** 25.75 Ideal Work Hours (11 User Stories)
-- **Completed Work:** 21.75 Ideal Work Hours (10 User Stories)
+- **Total Planned Scope:** 25.75 Ideal Work Hours (11 Tasks)
+- **Completed Work:** 21.75 Ideal Work Hours (10 Tasks)
 - **Remaining / Carried Over:** 4.00 Ideal Work Hours (`SCRUM-12` Figma Wireframes)

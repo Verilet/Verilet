@@ -120,6 +120,10 @@ export const GUIDE = {
     'Verilet looks for common scam signs in a rental listing and gives you a clear risk rating, with the reasons behind it.',
   reassurance: 'No account needed · Takes about a minute',
   ctaLabel: 'Check a listing',
+  dashboardLabel: 'Go to my dashboard',
+  scansLabel: 'My scans',
+  signedInReassurance: "You're logged in · Pick up where you left off",
+  signedInClosingText: 'Your recent checks are on your dashboard.',
   howLabel: 'See how it works',
   tripLinkLabel: 'See every stop on the road',
   auth: {

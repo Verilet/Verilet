@@ -194,8 +194,21 @@ function StepsTrip() {
   );
 }
 
-/** Logged-out home: shows what Verilet does and sends visitors to the form at /check. */
-export default function LandingView() {
+/** Props for the landing page. */
+interface LandingViewProps {
+  /** Whether the visitor is signed in; if so, the buttons lead back to their dashboard. */
+  loggedIn?: boolean;
+}
+
+/**
+ * Home page: shows what Verilet does and sends visitors to the form at /check. Signed-in visitors
+ * (who get here from the logo) see buttons back to their dashboard and saved scans instead.
+ *
+ * @param props The page's props.
+ * @param props.loggedIn Whether the visitor is signed in.
+ * @returns The landing page.
+ */
+export default function LandingView({ loggedIn = false }: LandingViewProps) {
   return (
     <main className="guide">
       <div className="guide__column guide__column--landing">
@@ -208,13 +221,21 @@ export default function LandingView() {
             <p className="hero__text">{GUIDE.pitch}</p>
             <div className="hero__actions">
               <CarDriveLink to="/check" className="button button--accent">
-                {GUIDE.ctaLabel}
+                {loggedIn ? GUIDE.dashboardLabel : GUIDE.ctaLabel}
               </CarDriveLink>
-              <Link to="/how-it-works" className="button button--secondary">
-                {GUIDE.howLabel}
-              </Link>
+              {loggedIn ? (
+                <Link to="/scans" className="button button--secondary">
+                  {GUIDE.scansLabel}
+                </Link>
+              ) : (
+                <Link to="/how-it-works" className="button button--secondary">
+                  {GUIDE.howLabel}
+                </Link>
+              )}
             </div>
-            <p className="hero__reassurance">{GUIDE.reassurance}</p>
+            <p className="hero__reassurance">
+              {loggedIn ? GUIDE.signedInReassurance : GUIDE.reassurance}
+            </p>
           </div>
           <ExampleResult />
         </section>
@@ -261,9 +282,11 @@ export default function LandingView() {
               <h2 className="closing__title" id="closing-heading">
                 Check a listing before you send money
               </h2>
-              <p className="closing__text">No account needed.</p>
+              <p className="closing__text">
+                {loggedIn ? GUIDE.signedInClosingText : 'No account needed.'}
+              </p>
               <CarDriveLink to="/check" className="button button--accent">
-                {GUIDE.ctaLabel}
+                {loggedIn ? GUIDE.dashboardLabel : GUIDE.ctaLabel}
               </CarDriveLink>
             </section>
 

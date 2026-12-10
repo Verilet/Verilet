@@ -53,6 +53,11 @@ describe('scoreListing (placeholder)', () => {
     location: 'Santa Cruz, CA',
     landlord: 'Castro Properties',
     payment: 'rental-platform' as const,
+    securityDeposit: null,
+    applicationFee: null,
+    contactPhone: '',
+    description: '',
+    photos: [],
   };
 
   it('rates a typical listing paid through a platform as low risk', () => {
